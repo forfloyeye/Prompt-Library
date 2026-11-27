@@ -1,7 +1,7 @@
 {
   "name": "prompt-library-internal",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "个人内部使用的电商视频拆解与提示词生成 Windows 客户端",
   "author": "forfloyeye",
   "type": "module",

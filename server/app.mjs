@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 import multer from 'multer'
 import { collectDouyin } from './collect.mjs'
+import { collectTaobao } from './taobao.mjs'
+import { addImageType, createAsset, deleteAsset, readLibrary, updateAsset } from './library.mjs'
+import { demoPromptAssets } from './demo-library.mjs'
 import { publicConfig, readConfig, saveConfig } from './config.mjs'
 
 export function createApp({ dataDir, serveStatic = false }) {
@@ -85,6 +88,94 @@ export function createApp({ dataDir, serveStatic = false }) {
         fileUrl: `/uploads/${request.file.filename}`,
       },
     })
+  })
+
+  const imagesDir = path.join(dataDir, 'images')
+  fs.mkdirSync(imagesDir, { recursive: true })
+  app.use('/media/images', express.static(imagesDir))
+  const imageUpload = multer({
+    storage: multer.diskStorage({
+      destination: imagesDir,
+      filename: (_request, file, callback) => {
+        const extension = path.extname(file.originalname).toLowerCase().slice(0, 6) || '.png'
+        callback(null, `${Date.now()}-${randomUUID()}${extension}`)
+      },
+    }),
+    limits: { fileSize: 10 * 1024 * 1024, files: 9 },
+    fileFilter: (_request, file, callback) => {
+      const valid = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)
+      callback(valid ? null : new Error('只支持 JPEG、PNG、WebP 商品图片'), valid)
+    },
+  })
+
+  app.get('/api/library', (_request, response, next) => {
+    try { response.json(readLibrary(dataDir, demoPromptAssets)) } catch (error) { next(error) }
+  })
+  app.post('/api/library', (request, response, next) => {
+    try { response.status(201).json(createAsset(dataDir, request.body ?? {}, demoPromptAssets)) } catch (error) { next(error) }
+  })
+  app.patch('/api/library/:id', (request, response, next) => {
+    try { response.json(updateAsset(dataDir, request.params.id, request.body ?? {}, demoPromptAssets)) } catch (error) { next(error) }
+  })
+  app.delete('/api/library/:id', (request, response, next) => {
+    try { deleteAsset(dataDir, request.params.id, demoPromptAssets); response.status(204).end() } catch (error) { next(error) }
+  })
+  app.get('/api/image-types', (_request, response, next) => {
+    try { response.json(readLibrary(dataDir, demoPromptAssets).imageTypes) } catch (error) { next(error) }
+  })
+  app.post('/api/image-types', (request, response, next) => {
+    try { response.status(201).json(addImageType(dataDir, request.body ?? {}, demoPromptAssets)) } catch (error) { next(error) }
+  })
+  app.post('/api/taobao/collect', async (request, response, next) => {
+    try {
+      const category = String(request.body?.category ?? '').trim()
+      if (!category) return response.status(400).json({ error: '请输入商品类目' })
+      const products = await collectTaobao(readConfig(dataDir), { category, limit: Math.max(1, Math.min(30, Number(request.body?.limit) || 20)) })
+      response.json({ products })
+    } catch (error) { next(error) }
+  })
+  app.post('/api/images/upload', imageUpload.array('images', 9), (request, response) => {
+    if (!request.files?.length) return response.status(400).json({ error: '请选择商品图片' })
+    response.status(201).json({ images: request.files.map((file) => ({
+      id: randomUUID(),
+      filename: file.originalname,
+      fileUrl: `/media/images/${file.filename}`,
+      publicUrl: `/media/images/${file.filename}`,
+    })) })
+  })
+  app.post('/api/image-analysis', async (request, response, next) => {
+    try {
+      const products = request.body?.products
+      if (!Array.isArray(products) || products.length < 1 || products.length > 3) return response.status(400).json({ error: '请选择 1—3 个参考商品' })
+      const imageTypes = Array.isArray(request.body?.imageTypes) ? request.body.imageTypes.slice(0, 3).map(String) : []
+      const tools = Array.isArray(request.body?.tools) ? request.body.tools.slice(0, 4).map(String).filter(Boolean) : []
+      if (!imageTypes.length) return response.status(400).json({ error: '请选择至少一种图片类型' })
+      if (!tools.length) return response.status(400).json({ error: '请选择至少一个生图工具' })
+      const inputs = products.map((product) => ({
+        id: String(product.id), title: String(product.title ?? ''), url: String(product.url ?? ''), sales: product.sales,
+        productText: String(product.productText ?? ''),
+        images: Array.isArray(product.images) ? product.images.slice(0, 9).map((image) => {
+          if (image.fileUrl) {
+            const filePath = path.join(imagesDir, path.basename(String(image.fileUrl)))
+            if (!fs.existsSync(filePath)) throw Object.assign(new Error('本地商品图片不存在'), { statusCode: 404 })
+            return { filePath, publicUrl: String(image.publicUrl ?? image.fileUrl) }
+          }
+          return { url: String(image.url ?? ''), publicUrl: String(image.publicUrl ?? image.url ?? '') }
+        }) : [],
+      }))
+      const config = readConfig(dataDir)
+      if (!config.apiKey || !config.baseUrl || !config.visionModel) return response.status(400).json({ error: '请先在“模型设置”中填写 API 地址、API Key 和视觉模型。' })
+      const { analyzeImageWorkspace } = await import('./image-analysis.mjs')
+      const result = await analyzeImageWorkspace({
+        products: inputs,
+        category: String(request.body?.category ?? ''),
+        scene: String(request.body?.scene ?? 'AI 主图'),
+        imageTypes,
+        tools,
+        config,
+      })
+      response.json(result)
+    } catch (error) { next(error) }
   })
 
   app.post('/api/analyze', async (request, response, next) => {

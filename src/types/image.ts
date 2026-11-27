@@ -1,0 +1,88 @@
+export type BusinessScene = 'AI 主图' | 'AI 详情图' | '整套商品图'
+export type PromptStatus = 'draft' | 'verified'
+
+export interface ModelVariant {
+  id: string
+  tool: string
+  prompt: string
+  negativePrompt: string
+  updatedAt: string
+}
+
+export interface PromptSource {
+  title: string
+  url: string
+  sales?: number
+  analysis: string
+  images: string[]
+}
+
+export interface PromptAsset {
+  id: string
+  name: string
+  category: string
+  scene: BusinessScene
+  imageType: string
+  status: PromptStatus
+  createdAt: string
+  updatedAt: string
+  summary: string
+  basePrompt: string
+  negativePrompt: string
+  productConstraints: string
+  validationNotes: string
+  source: PromptSource
+  modelVariants: ModelVariant[]
+  isExample?: boolean
+}
+
+export interface ImageTypeDefinition {
+  id: string
+  name: string
+  scene: BusinessScene
+  purpose: string
+  composition: string
+  aspectRatio: string
+  builtIn: boolean
+  createdAt: string
+}
+
+export interface LibraryFilters {
+  search?: string
+  category?: string
+  scene?: string
+  imageType?: string
+  tool?: string
+  status?: string
+}
+
+export interface ProductReference {
+  id: string
+  title: string
+  url: string
+  price?: number
+  sales?: number
+  shop: string
+  mainImage: string
+  detailImages: string[]
+  productText: string
+  source: 'taobao' | 'manual' | 'example'
+  selected: boolean
+}
+
+export interface ProductImageAnalysis {
+  productId: string
+  productSummary: string
+  audience: string
+  visualSummary: string
+  composition: string
+  lighting: string
+  reusableMethods: string
+  avoidCopying: string
+  evidenceWarning: string
+}
+
+export interface ImageAnalysisResult {
+  analyses: ProductImageAnalysis[]
+  candidates: PromptAsset[]
+}

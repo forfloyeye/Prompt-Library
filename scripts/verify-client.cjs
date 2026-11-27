@@ -9,63 +9,65 @@ fs.mkdirSync(artifacts, { recursive: true })
 async function verify() {
   const environment = { ...process.env }
   delete environment.ELECTRON_RUN_AS_NODE
-  const application = await electron.launch({
-    executablePath: process.env.ELECTRON_BINARY || require('electron'),
-    args: ['.'],
-    cwd: root,
-    env: environment,
-    timeout: 60000,
-  })
+  const application = await electron.launch({ executablePath: process.env.ELECTRON_BINARY || require('electron'), args: ['.'], cwd: root, env: environment, timeout: 60000 })
   const errors = []
   try {
     const page = await application.firstWindow()
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
     await page.waitForLoadState('networkidle')
-    await page.getByText('从爆款参考到可用提示词').waitFor()
-    console.log(`TITLE: ${await page.title()}`)
-    await page.screenshot({ path: path.join(artifacts, 'client-home.png'), fullPage: true })
+    await page.getByRole('heading', { name: '提示词资产库' }).waitFor()
+    const rows = await page.locator('tbody tr').count()
+    if (rows < 4) throw new Error(`初始提示词资产不足：${rows}`)
+    await page.screenshot({ path: path.join(artifacts, 'image-library-home.png'), fullPage: true })
 
-    await page.getByRole('button', { name: /载入保温杯示例/ }).click()
-    await page.getByText('已选 3/3').waitFor()
-    const videoCount = await page.locator('[role="checkbox"]').count()
-    if (videoCount !== 5) throw new Error(`示例视频数量不正确：${videoCount}`)
-    const sourceLinks = await page.getByRole('button', { name: '打开原视频' }).count()
-    if (sourceLinks !== 5) throw new Error(`原视频入口数量不正确：${sourceLinks}`)
-    await page.getByRole('button', { name: '分析并生成 3 套提示词' }).click()
-    await page.getByText('3 套可直接测试的带货视频提示词').waitFor({ timeout: 15000 })
-    const promptCount = await page.locator('article').count()
-    if (promptCount !== 3) throw new Error(`提示词方案数量不正确：${promptCount}`)
-    await page.getByRole('button', { name: '复制整套提示词', exact: true }).first().click()
-    await page.getByText('已复制整套提示词').waitFor()
+    await page.getByRole('button', { name: '场景与图片类型', exact: true }).click()
+    const typeName = `用户评价图${Date.now()}`
+    await page.getByRole('button', { name: '新增图片类型' }).click()
+    await page.getByPlaceholder('例如：用户评价图').fill(typeName)
+    await page.getByRole('button', { name: '保存类型' }).click()
+    await page.getByText(typeName, { exact: true }).waitFor()
+    await page.screenshot({ path: path.join(artifacts, 'image-types.png'), fullPage: true })
+
+    await page.getByRole('button', { name: '图文分析', exact: true }).click()
+    await page.getByRole('button', { name: '载入示例' }).click()
+    await page.getByRole('button', { name: '分析图文并生成候选' }).click()
+    await page.getByText('4. 候选提示词').waitFor({ timeout: 15000 })
+    const candidateCount = await page.getByRole('button', { name: '保存到资产库' }).count()
+    if (candidateCount !== 4) throw new Error(`候选提示词数量不正确：${candidateCount}`)
+    await page.screenshot({ path: path.join(artifacts, 'image-analysis.png'), fullPage: true })
+    await page.getByRole('button', { name: '保存到资产库' }).first().click()
+    await page.getByText('已入库', { exact: true }).first().waitFor()
+    await page.getByRole('button', { name: '返回资产库' }).click()
+
+    await page.locator('tbody tr').first().click()
+    const uniqueName = `保温杯验证资产${Date.now()}`
+    await page.getByRole('button', { name: '编辑', exact: true }).click()
+    await page.getByLabel('提示词名称').fill(uniqueName)
+    await page.getByPlaceholder('记录实际生成效果、适用条件和需要避免的问题').fill('已验证商品比例、光线和构图，可作为主图场景参考。')
+    await page.getByRole('button', { name: '保存修改' }).click()
+    await page.getByRole('button', { name: '标记已验证' }).click()
+    await page.getByRole('button', { name: '取消验证' }).waitFor()
+    await page.getByRole('button', { name: '复制提示词', exact: true }).click()
+    await page.screenshot({ path: path.join(artifacts, 'image-prompt-drawer.png'), fullPage: true })
+    await page.getByRole('button', { name: '关闭详情' }).click({ force: true })
+
     await page.reload()
-    await page.getByText('3 套可直接测试的带货视频提示词').waitFor()
-    await page.screenshot({ path: path.join(artifacts, 'client-prompts.png'), fullPage: true })
+    await page.getByPlaceholder('搜索提示词、类目或场景').fill(uniqueName)
+    await page.getByText(uniqueName, { exact: true }).waitFor()
+    await page.locator('tbody tr').first().click()
+    await page.getByRole('button', { name: '取消验证' }).waitFor()
+    await page.getByText('已验证商品比例、光线和构图，可作为主图场景参考。').waitFor()
+    await page.getByRole('button', { name: '关闭详情' }).click({ force: true })
 
-    await page.getByRole('button', { name: /拆解分镜/ }).click()
-    await page.getByText('逐镜头分镜').waitFor()
-    const shotCount = await page.locator('article').count()
-    if (shotCount !== 5) throw new Error(`分镜数量不正确：${shotCount}`)
-    await page.screenshot({ path: path.join(artifacts, 'client-analysis.png'), fullPage: true })
-
-    await page.getByRole('button', { name: /模型设置/ }).click()
-    await page.getByText('模型与采集设置').waitFor()
-    await page.screenshot({ path: path.join(artifacts, 'client-settings.png') })
+    await page.getByRole('button', { name: '模型设置', exact: true }).click()
+    await page.getByText('淘宝采集服务（可选）').waitFor()
     await page.getByRole('button', { name: '取消' }).click()
-
-    await page.getByRole('button', { name: /采集视频/ }).click()
-    await page.getByPlaceholder('粘贴抖音视频链接').fill('not-a-url')
-    await page.getByRole('button', { name: '添加', exact: true }).click()
-    await page.getByText('请输入有效的 http/https 视频链接').waitFor()
-
-    if (errors.length) throw new Error(`浏览器控制台错误：${errors.join('\n')}`)
-    console.log('PASS: Electron launch, example collection, analysis, 3 prompt sets, settings, URL validation')
+    if (errors.length) throw new Error(`控制台错误：${errors.join('\n')}`)
+    console.log('PASS: B2B library, taxonomy, image analysis, candidate save, edit, copy, verification, settings, persistence')
   } finally {
     await application.close()
   }
 }
 
-verify().catch((error) => {
-  console.error(error)
-  process.exitCode = 1
-})
+verify().catch((error) => { console.error(error); process.exitCode = 1 })

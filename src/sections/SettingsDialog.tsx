@@ -9,10 +9,11 @@ export interface ClientConfig {
   visionModel: string
   transcriptionModel: string
   collectorUrl: string
+  taobaoCollectorUrl: string
   hasApiKey: boolean
 }
 
-const emptyConfig: ClientConfig = { baseUrl: '', visionModel: '', transcriptionModel: '', collectorUrl: '', hasApiKey: false }
+const emptyConfig: ClientConfig = { baseUrl: '', visionModel: '', transcriptionModel: '', collectorUrl: '', taobaoCollectorUrl: '', hasApiKey: false }
 
 export function SettingsDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved: (config: ClientConfig) => void }) {
   const [config, setConfig] = useState<ClientConfig>(emptyConfig)
@@ -70,7 +71,7 @@ export function SettingsDialog({ open, onOpenChange, onSaved }: { open: boolean;
           <div className="space-y-5 px-6 py-5">
             <div>
               <h3 className="text-sm font-semibold text-slate-800">AI 分析模型</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-400">使用兼容 OpenAI Chat Completions 的多模态接口。真实视频分析需要 API 地址、密钥和视觉模型。</p>
+              <p className="mt-1 text-xs leading-5 text-slate-400">使用兼容 OpenAI Chat Completions 的多模态接口。真实商品图文分析需要 API 地址、密钥和视觉模型。</p>
             </div>
             <label className="block text-xs font-medium text-slate-600">API 地址
               <Input value={config.baseUrl} onChange={(event) => setConfig({ ...config, baseUrl: event.target.value })} placeholder="https://api.example.com/v1" className="mt-2 h-10 rounded-xl shadow-none" />
@@ -78,18 +79,13 @@ export function SettingsDialog({ open, onOpenChange, onSaved }: { open: boolean;
             <label className="block text-xs font-medium text-slate-600">API Key
               <div className="relative mt-2"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={config.hasApiKey ? '已保存，留空则保持不变' : '输入你的 API Key'} className="h-10 rounded-xl pl-9 shadow-none" /></div>
             </label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-xs font-medium text-slate-600">视觉模型
-                <Input value={config.visionModel} onChange={(event) => setConfig({ ...config, visionModel: event.target.value })} placeholder="你的视觉模型名称" className="mt-2 h-10 rounded-xl shadow-none" />
-              </label>
-              <label className="block text-xs font-medium text-slate-600">转写模型（可选）
-                <Input value={config.transcriptionModel} onChange={(event) => setConfig({ ...config, transcriptionModel: event.target.value })} placeholder="用于提取口播" className="mt-2 h-10 rounded-xl shadow-none" />
-              </label>
-            </div>
+            <label className="block text-xs font-medium text-slate-600">视觉模型
+              <Input value={config.visionModel} onChange={(event) => setConfig({ ...config, visionModel: event.target.value })} placeholder="你的视觉模型名称" className="mt-2 h-10 rounded-xl shadow-none" />
+            </label>
             <div className="border-t border-slate-100 pt-5">
-              <h3 className="text-sm font-semibold text-slate-800">抖音采集服务（可选）</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-400">填入你自己的采集服务地址。未配置时，仍可使用视频链接和本地上传。</p>
-              <Input value={config.collectorUrl} onChange={(event) => setConfig({ ...config, collectorUrl: event.target.value })} placeholder="https://your-collector.example.com/search" className="mt-3 h-10 rounded-xl shadow-none" />
+              <h3 className="text-sm font-semibold text-slate-800">淘宝采集服务（可选）</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-400">填入你自己的淘宝商品采集服务地址。未配置时，仍可手动添加商品文案和图片。</p>
+              <Input value={config.taobaoCollectorUrl} onChange={(event) => setConfig({ ...config, taobaoCollectorUrl: event.target.value })} placeholder="https://your-collector.example.com/taobao" className="mt-3 h-10 rounded-xl shadow-none" />
             </div>
             {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{error}</p>}
           </div>
