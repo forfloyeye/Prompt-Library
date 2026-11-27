@@ -11,6 +11,14 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
+data/
+release*/
+artifacts/
+vendor/electron/
+*.local.json
 
 # Editor directories and files
 .vscode/*

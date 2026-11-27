@@ -1,0 +1,21 @@
+appId: com.promptlibrary.internal
+productName: Prompt Library
+copyright: Copyright © 2026
+directories:
+  output: release
+files:
+  - dist/**/*
+  - server/**/*
+  - electron/**/*
+  - build/icon.png
+  - package.json
+npmRebuild: false
+asarUnpack:
+  - node_modules/ffmpeg-static/**/*
+win:
+  target:
+    - portable
+  icon: build/icon.png
+portable:
+  artifactName: Prompt-Library-Windows.${ext}
+compression: normal
