@@ -12,7 +12,7 @@ describe('platform product sources', () => {
   it('resolves title and main image from a product link without manual form fields', async () => {
     const html = '<html><head><meta property="og:title" content="轻量保温杯"><meta property="og:image" content="https://img.example.com/main.jpg"></head></html>'
     const fetcher = vi.fn().mockResolvedValue({ ok: true, text: async () => html })
-    const product = await resolveProductLink({}, 'https://item.taobao.com/item.htm?id=1', 'taobao', fetcher)
+    const product = await resolveProductLink({ browserDisabled: true }, 'https://item.taobao.com/item.htm?id=1', 'taobao', fetcher)
     expect(product.title).toBe('轻量保温杯')
     expect(product.mainImage).toBe('https://img.example.com/main.jpg')
     expect(product.source).toBe('taobao')
