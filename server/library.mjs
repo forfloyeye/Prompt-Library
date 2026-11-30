@@ -37,10 +37,14 @@ function writeLibrary(dataDir, value) {
 export function readLibrary(dataDir, seedPrompts = []) {
   try {
     const value = JSON.parse(fs.readFileSync(filePath(dataDir), 'utf8'))
-    return { prompts: Array.isArray(value.prompts) ? value.prompts : [], imageTypes: Array.isArray(value.imageTypes) ? value.imageTypes : builtInTypes() }
+    return {
+      prompts: Array.isArray(value.prompts) ? value.prompts : [],
+      imageTypes: Array.isArray(value.imageTypes) ? value.imageTypes : builtInTypes(),
+      categories: Array.isArray(value.categories) ? value.categories : [],
+    }
   } catch (error) {
     if (error.code !== 'ENOENT') throw new Error('本地提示词库文件无法读取，请检查 library.json 格式')
-    const value = { prompts: seedPrompts, imageTypes: builtInTypes() }
+    const value = { prompts: seedPrompts, imageTypes: builtInTypes(), categories: [] }
     writeLibrary(dataDir, value)
     return value
   }
@@ -154,4 +158,24 @@ export function addImageType(dataDir, input, seedPrompts = []) {
   library.imageTypes.push(type)
   writeLibrary(dataDir, library)
   return type
+}
+
+export function createCategory(dataDir, input, seedPrompts = []) {
+  const library = readLibrary(dataDir, seedPrompts)
+  const name = requiredText(input.name, '类目名称不能为空')
+  const parentId = input.parentId ? String(input.parentId) : null
+  if (library.categories.some((category) => category.name === name && category.parentId === parentId)) {
+    throw Object.assign(new Error('同一父级下已存在该类目'), { statusCode: 409 })
+  }
+  const category = {
+    id: randomUUID(),
+    name,
+    parentId,
+    platformMappings: Array.isArray(input.platformMappings) ? input.platformMappings.map(String).slice(0, 10) : [],
+    aliases: Array.isArray(input.aliases) ? input.aliases.map(String).filter(Boolean).slice(0, 10) : [],
+    createdAt: new Date().toISOString(),
+  }
+  library.categories.push(category)
+  writeLibrary(dataDir, library)
+  return category
 }

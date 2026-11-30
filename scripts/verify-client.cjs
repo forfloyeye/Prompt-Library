@@ -17,8 +17,25 @@ async function verify() {
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
     await page.waitForLoadState('networkidle')
     await page.getByRole('heading', { name: '提示词资产库' }).waitFor()
-    const rows = await page.locator('tbody tr').count()
-    if (rows < 4) throw new Error(`初始提示词资产不足：${rows}`)
+    await page.getByRole('heading', { name: '保温杯', exact: true }).waitFor()
+    await page.getByRole('button', { name: '视频提示词', exact: true }).click()
+    await page.getByText('视频提示词分组已就绪').waitFor()
+    await page.getByRole('button', { name: '主图提示词', exact: true }).click()
+    const firstGroup = page.locator('button[aria-expanded]').first()
+    const before = await firstGroup.getAttribute('aria-expanded')
+    await firstGroup.click()
+    const after = await firstGroup.getAttribute('aria-expanded')
+    if (before === after) throw new Error('图片类型分组未能展开/收起')
+    await firstGroup.click()
+
+    const categoryName = `宠物用品${Date.now()}`
+    await page.getByTitle('新增类目').click()
+    await page.getByPlaceholder('类目名称').fill(categoryName)
+    await page.getByPlaceholder('别名，多个用逗号分隔（可选）').fill('宠物')
+    await page.getByRole('button', { name: '保存类目' }).click()
+    await page.getByRole('button', { name: `选择类目 ${categoryName}` }).click()
+    await page.getByText('当前范围 0 条资产').waitFor()
+    await page.getByRole('button', { name: '选择类目 家居生活/餐饮具/保温杯' }).click()
     await page.screenshot({ path: path.join(artifacts, 'image-library-home.png'), fullPage: true })
 
     await page.getByRole('button', { name: '场景与图片类型', exact: true }).click()
@@ -47,7 +64,7 @@ async function verify() {
     await page.getByText('已入库', { exact: true }).first().waitFor()
     await page.getByRole('button', { name: '返回资产库' }).click()
 
-    await page.locator('tbody tr').first().click()
+    await page.locator('div[role="button"][tabindex="0"]').first().click()
     const uniqueName = `保温杯验证资产${Date.now()}`
     await page.getByRole('button', { name: '编辑', exact: true }).click()
     await page.getByLabel('提示词名称').fill(uniqueName)
@@ -55,14 +72,14 @@ async function verify() {
     await page.getByRole('button', { name: '保存修改' }).click()
     await page.getByRole('button', { name: '标记已验证' }).click()
     await page.getByRole('button', { name: '取消验证' }).waitFor()
-    await page.getByRole('button', { name: '复制提示词', exact: true }).click()
+    await page.getByText('复制提示词', { exact: true }).click()
     await page.screenshot({ path: path.join(artifacts, 'image-prompt-drawer.png'), fullPage: true })
     await page.getByRole('button', { name: '关闭详情' }).click({ force: true })
 
     await page.reload()
     await page.getByPlaceholder('搜索提示词、类目或场景').fill(uniqueName)
     await page.getByText(uniqueName, { exact: true }).waitFor()
-    await page.locator('tbody tr').first().click()
+    await page.locator('div[role="button"][tabindex="0"]').first().click()
     await page.getByRole('button', { name: '取消验证' }).waitFor()
     await page.getByText('已验证商品比例、光线和构图，可作为主图场景参考。').waitFor()
     await page.getByRole('button', { name: '关闭详情' }).click({ force: true })
@@ -71,7 +88,7 @@ async function verify() {
     await page.getByText('淘宝采集服务（可选）').waitFor()
     await page.getByRole('button', { name: '取消' }).click()
     if (errors.length) throw new Error(`控制台错误：${errors.join('\n')}`)
-    console.log('PASS: B2B library, taxonomy, image analysis, candidate save, edit, copy, verification, settings, persistence')
+    console.log('PASS: category tree, content tabs, collapsible groups, custom category, aggregation, edit, verification, persistence')
   } finally {
     await application.close()
   }

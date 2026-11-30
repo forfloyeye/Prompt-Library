@@ -82,6 +82,25 @@ export interface ProductImageAnalysis {
   evidenceWarning: string
 }
 
+export interface CategoryDefinition {
+  id: string
+  name: string
+  parentId: string | null
+  platformMappings: string[]
+  aliases: string[]
+  createdAt: string
+}
+
+export interface CategoryNode {
+  id: string
+  name: string
+  path: string
+  parentId: string | null
+  children: CategoryNode[]
+  categoryKeys: string[]
+  assetCount: number
+}
+
 export interface ImageAnalysisResult {
   analyses: ProductImageAnalysis[]
   candidates: PromptAsset[]

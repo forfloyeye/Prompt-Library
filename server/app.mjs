@@ -6,7 +6,7 @@ import express from 'express'
 import multer from 'multer'
 import { collectDouyin } from './collect.mjs'
 import { collectTaobao } from './taobao.mjs'
-import { addImageType, createAsset, deleteAsset, readLibrary, updateAsset } from './library.mjs'
+import { addImageType, createAsset, createCategory, deleteAsset, readLibrary, updateAsset } from './library.mjs'
 import { demoPromptAssets } from './demo-library.mjs'
 import { publicConfig, readConfig, saveConfig } from './config.mjs'
 
@@ -125,6 +125,9 @@ export function createApp({ dataDir, serveStatic = false }) {
   })
   app.post('/api/image-types', (request, response, next) => {
     try { response.status(201).json(addImageType(dataDir, request.body ?? {}, demoPromptAssets)) } catch (error) { next(error) }
+  })
+  app.post('/api/categories', (request, response, next) => {
+    try { response.status(201).json(createCategory(dataDir, request.body ?? {}, demoPromptAssets)) } catch (error) { next(error) }
   })
   app.post('/api/taobao/collect', async (request, response, next) => {
     try {
