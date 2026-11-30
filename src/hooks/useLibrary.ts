@@ -49,6 +49,11 @@ export function useLibrary() {
     const response = await fetch('/api/products', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category, products: inputs }) })
     const imported = await json<CategoryProduct[]>(response); setProducts((current) => [...current, ...imported]); return imported
   }, [])
+  const importProductLink = useCallback(async (category: string, url: string, platform: 'taobao' | 'douyin') => {
+    const response = await fetch('/api/products/resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, platform }) })
+    const product = await json<ProductReference>(response)
+    return importProducts(category, [product])
+  }, [importProducts])
   const removeProduct = useCallback(async (id: string) => {
     const response = await fetch(`/api/products/${id}`, { method: 'DELETE' }); if (!response.ok) await json(response); setProducts((current) => current.filter((product) => product.id !== id))
   }, [])
@@ -58,5 +63,5 @@ export function useLibrary() {
     setAnalysisRuns((current) => [run, ...current]); setProducts((current) => current.map((product) => run.productIds.includes(product.id) ? { ...product, lastAnalyzedAt: run.createdAt } : product)); return run
   }, [])
 
-  return { assets, imageTypes, categories, products, analysisRuns, loading, error, setError, refresh, createAsset, updateAsset, deleteAsset, addImageType, addCategory, importProducts, removeProduct, createAnalysisRun }
+  return { assets, imageTypes, categories, products, analysisRuns, loading, error, setError, refresh, createAsset, updateAsset, deleteAsset, addImageType, addCategory, importProducts, importProductLink, removeProduct, createAnalysisRun }
 }

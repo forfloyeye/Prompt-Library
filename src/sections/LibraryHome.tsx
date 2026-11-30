@@ -79,7 +79,7 @@ export function LibraryHome({ library, search, onSearch, onNewAnalysis }: { libr
               </div>
             })}</div>}
           </section>}
-          {view === 'sources' && <DataSourcePanel category={selectedNode?.name ?? ''} products={categoryProducts} runs={categoryRuns} onAnalyse={openAnalysis} onImport={(input) => library.importProducts(selectedNode?.name ?? '', [input])} onRemove={library.removeProduct} />}
+          {view === 'sources' && <DataSourcePanel category={selectedNode?.name ?? ''} products={categoryProducts} runs={categoryRuns} onAnalyse={openAnalysis} onImportLink={(url) => library.importProductLink(selectedNode?.name ?? '', url, 'taobao')} onRemove={library.removeProduct} />}
           {view === 'history' && <AnalysisHistory runs={categoryRuns} />}
         </div>
       </div>

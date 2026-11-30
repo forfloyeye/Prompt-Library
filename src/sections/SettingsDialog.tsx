@@ -82,10 +82,10 @@ export function SettingsDialog({ open, onOpenChange, onSaved }: { open: boolean;
             <label className="block text-xs font-medium text-slate-600">视觉模型
               <Input value={config.visionModel} onChange={(event) => setConfig({ ...config, visionModel: event.target.value })} placeholder="你的视觉模型名称" className="mt-2 h-10 rounded-xl shadow-none" />
             </label>
-            <div className="border-t border-slate-100 pt-5">
-              <h3 className="text-sm font-semibold text-slate-800">淘宝采集服务（可选）</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-400">填入你自己的淘宝商品采集服务地址。未配置时，仍可手动添加商品文案和图片。</p>
-              <Input value={config.taobaoCollectorUrl} onChange={(event) => setConfig({ ...config, taobaoCollectorUrl: event.target.value })} placeholder="https://your-collector.example.com/taobao" className="mt-3 h-10 rounded-xl shadow-none" />
+            <div className="space-y-4 border-t border-slate-100 pt-5">
+              <div><h3 className="text-sm font-semibold text-slate-800">平台采集服务（可选）</h3><p className="mt-1 text-xs leading-5 text-slate-400">分别用于淘宝、抖音商品搜索和链接详情解析。未配置时，链接导入会尝试读取公开页面。</p></div>
+              <label className="block text-xs font-medium text-slate-600">淘宝采集服务<Input value={config.taobaoCollectorUrl} onChange={(event) => setConfig({ ...config, taobaoCollectorUrl: event.target.value })} placeholder="https://your-collector.example.com/taobao" className="mt-2 h-10 rounded-xl shadow-none" /></label>
+              <label className="block text-xs font-medium text-slate-600">抖音采集服务<Input value={config.collectorUrl} onChange={(event) => setConfig({ ...config, collectorUrl: event.target.value })} placeholder="https://your-collector.example.com/douyin" className="mt-2 h-10 rounded-xl shadow-none" /></label>
             </div>
             {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{error}</p>}
           </div>

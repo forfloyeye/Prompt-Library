@@ -48,6 +48,12 @@ async function verify() {
     await page.getByText(typeName, { exact: true }).waitFor()
 
     await page.getByRole('button', { name: '图文分析', exact: true }).click()
+    await page.getByLabel('采集平台').selectOption('douyin')
+    await page.getByLabel('采集平台').selectOption('taobao')
+    await page.getByText('通过商品链接导入', { exact: true }).click()
+    await page.getByPlaceholder('输入商品链接，自动解析标题和图片').waitFor()
+    if (await page.getByPlaceholder('商品标题').count()) throw new Error('链接导入区不应要求手动填写标题')
+    await page.getByText('通过商品链接导入', { exact: true }).click()
     await page.getByRole('button', { name: '载入示例' }).click()
     await page.getByText('10/10', { exact: true }).waitFor()
     await page.getByRole('button', { name: '确认加入数据源' }).click()
@@ -99,7 +105,7 @@ async function verify() {
     await page.getByRole('button', { name: '关闭详情' }).click({ force: true })
 
     await page.getByRole('button', { name: '模型设置', exact: true }).click()
-    await page.getByText('淘宝采集服务（可选）').waitFor()
+    await page.getByText('平台采集服务（可选）').waitFor()
     await page.getByRole('button', { name: '取消' }).click()
     if (errors.length) throw new Error(`控制台错误：${errors.join('\n')}`)
     console.log('PASS: category workspace, candidate confirmation, default selection, removal, append run, history, evidence, persistence')

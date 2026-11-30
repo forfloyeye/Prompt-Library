@@ -1,31 +1,28 @@
-import { useMemo, useRef, useState } from 'react'
-import { Check, ChevronDown, ChevronUp, Copy, FileImage, ImagePlus, Layers, Link2, LoaderCircle, Plus, Save, Search, ShoppingBag, Sparkles, Trash2, Upload } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Check, ChevronDown, ChevronUp, Copy, FileImage, ImagePlus, Layers, Link2, LoaderCircle, Plus, Save, Search, ShoppingBag, Sparkles, Trash2 } from 'lucide-react'
 import { createDemoAnalysisResult, demoProducts } from '@/data/imageDemo'
 import type { ImageAnalysisResult, ProductReference, PromptAsset } from '@/types/image'
 import type { useLibrary } from '@/hooks/useLibrary'
 
 type Library = ReturnType<typeof useLibrary>
-type LocalImage = { fileUrl: string; publicUrl: string }
-type ProductDraft = ProductReference & { localImages?: LocalImage[] }
+type ProductDraft = ProductReference
 type AggregateScene = 'AI 主图' | 'AI 详情图'
 
 export function ImageAnalysis({ library, onDone }: { library: Library; onDone: () => void }) {
   const [category, setCategory] = useState(() => localStorage.getItem('prompt-library.analysis-category') || '')
+  const [platform, setPlatform] = useState<'taobao' | 'douyin'>('taobao')
   const [collectLimit, setCollectLimit] = useState(10)
   const [candidateProducts, setCandidateProducts] = useState<ProductDraft[]>([])
   const [excludedIds, setExcludedIds] = useState<string[]>([])
   const [result, setResult] = useState<ImageAnalysisResult | null>(null)
   const [activeScene, setActiveScene] = useState<AggregateScene>('AI 主图')
   const [manualOpen, setManualOpen] = useState(false)
-  const [manual, setManual] = useState({ title: '', url: '', productText: '' })
-  const [localImages, setLocalImages] = useState<LocalImage[]>([])
+  const [manualUrl, setManualUrl] = useState('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [savedIds, setSavedIds] = useState<string[]>([])
   const [copiedId, setCopiedId] = useState('')
-  const fileInput = useRef<HTMLInputElement>(null)
-
   const sourceProducts = library.products.filter((product) => product.category === category)
   const analysisProducts = sourceProducts.filter((product) => !excludedIds.includes(product.id))
   const sceneCandidates = useMemo(() => result?.candidates.filter((candidate) => candidate.scene === activeScene) ?? [], [result, activeScene])
@@ -40,10 +37,10 @@ export function ImageAnalysis({ library, onDone }: { library: Library; onDone: (
     if (!category.trim()) return setError('先输入商品类目或商品名。')
     setBusy('collect'); setError(''); setNotice('')
     try {
-      const response = await fetch('/api/taobao/collect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category, limit: collectLimit }) })
+      const response = await fetch('/api/products/collect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category, limit: collectLimit, platform }) })
       const payload = await response.json()
-      if (!response.ok) throw new Error(payload.error || '淘宝采集失败')
-      setCandidateProducts(payload.products); setResult(null); setNotice(`已采集 ${payload.products.length} 个候选商品，请勾选确认后加入数据源。`)
+      if (!response.ok) throw new Error(payload.error || '商品采集失败')
+      setCandidateProducts(payload.products); setResult(null); setNotice(`已从${platform === 'taobao' ? '淘宝' : '抖音'}采集 ${payload.products.length} 个候选商品，请勾选确认。`)
     } catch (reason) { setError(reason instanceof Error ? reason.message : '采集失败') } finally { setBusy('') }
   }
   const toggleCandidate = (id: string) => setCandidateProducts((current) => current.map((product) => product.id === id ? { ...product, selected: !product.selected } : product))
@@ -57,26 +54,14 @@ export function ImageAnalysis({ library, onDone }: { library: Library; onDone: (
       setNotice(imported.length ? `已确认 ${imported.length} 个商品加入「${category}」数据源。` : '所选商品已存在，未重复添加。')
     } catch (reason) { setError(reason instanceof Error ? reason.message : '加入数据源失败') } finally { setBusy('') }
   }
-  const uploadImages = async (files: FileList | null) => {
-    if (!files?.length) return
-    if (files.length + localImages.length > 9) return setError('每个商品最多上传 9 张图片。')
-    const body = new FormData(); Array.from(files).forEach((file) => body.append('images', file))
-    setBusy('upload'); setError('')
-    try {
-      const response = await fetch('/api/images/upload', { method: 'POST', body }); const payload = await response.json()
-      if (!response.ok) throw new Error(payload.error || '图片上传失败')
-      setLocalImages((current) => [...current, ...payload.images]); setNotice(`已上传 ${payload.images.length} 张商品图片。`)
-    } catch (reason) { setError(reason instanceof Error ? reason.message : '上传失败') } finally { setBusy(''); if (fileInput.current) fileInput.current.value = '' }
-  }
   const addManual = async () => {
-    if (!manual.title.trim() && !manual.productText.trim()) return setError('请至少填写商品标题或商品文案。')
+    if (!manualUrl.trim()) return setError('请输入商品链接。')
     if (!category.trim()) return setError('请先填写商品所属类目。')
-    const product: ProductDraft = {
-      id: crypto.randomUUID(), title: manual.title.trim() || `${category}参考商品`, url: manual.url.trim(), shop: '链接导入',
-      mainImage: localImages[0]?.publicUrl ?? '', detailImages: localImages.slice(1).map((image) => image.publicUrl), productText: manual.productText.trim(), source: 'manual', selected: true, localImages,
-    }
-    setBusy('manual')
-    try { await library.importProducts(category, [product]); setManual({ title: '', url: '', productText: '' }); setLocalImages([]); setNotice('商品已加入数据源，默认参与下次分析。'); setError('') } catch (reason) { setError(reason instanceof Error ? reason.message : '导入失败') } finally { setBusy('') }
+    setBusy('manual'); setError('')
+    try {
+      await library.importProductLink(category, manualUrl.trim(), platform)
+      setManualUrl(''); setNotice('链接解析成功，商品已加入数据源并默认参与下次分析。')
+    } catch (reason) { setError(reason instanceof Error ? reason.message : '链接导入失败') } finally { setBusy('') }
   }
   const removeSource = async (id: string) => {
     if (!window.confirm('移除后该商品不再参与后续分析，历史提示词的参考记录仍会保留。')) return
@@ -123,9 +108,9 @@ export function ImageAnalysis({ library, onDone }: { library: Library; onDone: (
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-sm font-semibold text-slate-800">1. 采集候选商品</h2><p className="mt-1 text-[11px] text-slate-400">采集结果不会自动进入数据源，需由你勾选确认</p></div>
-        <div className="p-5"><div className="flex gap-2"><div className="relative flex-1"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={category} onChange={(event) => { setCategory(event.target.value); setResult(null) }} placeholder="输入商品类目或商品名" className="input-admin h-10 pl-10" /></div><select value={collectLimit} onChange={(event) => setCollectLimit(Number(event.target.value))} className="input-admin w-28"><option value={5}>采集 5 个</option><option value={10}>采集 10 个</option><option value={20}>采集 20 个</option><option value={30}>采集 30 个</option></select><button type="button" disabled={busy === 'collect'} onClick={() => void collect()} className="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-medium text-white">{busy === 'collect' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}采集候选商品</button></div>
-          <div className="mt-3 flex items-center justify-between"><button type="button" onClick={() => setManualOpen(!manualOpen)} className="flex items-center gap-1 text-[11px] text-slate-500">{manualOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}通过链接或图片导入</button><button type="button" onClick={loadDemo} className="text-[11px] font-medium text-blue-600">载入示例</button></div>
-          {manualOpen && <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="grid grid-cols-2 gap-3"><input value={manual.title} onChange={(event) => setManual({ ...manual, title: event.target.value })} placeholder="商品标题" className="input-admin" /><div className="relative"><Link2 className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={manual.url} onChange={(event) => setManual({ ...manual, url: event.target.value })} placeholder="商品链接（可选）" className="input-admin pl-8" /></div></div><textarea value={manual.productText} onChange={(event) => setManual({ ...manual, productText: event.target.value })} rows={3} placeholder="粘贴商品卖点、详情文案" className="input-admin resize-none" /><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={(event) => void uploadImages(event.target.files)} /><div className="flex items-center justify-between"><button type="button" onClick={() => fileInput.current?.click()} className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px]"><Upload className="h-3.5 w-3.5" />上传主图/详情图（{localImages.length}/9）</button><button type="button" disabled={busy === 'manual'} onClick={() => void addManual()} className="flex h-8 items-center gap-1 rounded-lg bg-slate-800 px-3 text-[11px] text-white"><Plus className="h-3.5 w-3.5" />导入数据源</button></div></div>}
+        <div className="p-5"><div className="flex gap-2"><div className="relative flex-1"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={category} onChange={(event) => { setCategory(event.target.value); setResult(null) }} placeholder="输入商品类目或商品名" className="input-admin h-10 pl-10" /></div><select aria-label="采集平台" value={platform} onChange={(event) => setPlatform(event.target.value as 'taobao' | 'douyin')} className="input-admin w-24"><option value="taobao">淘宝</option><option value="douyin">抖音</option></select><select aria-label="采集数量" value={collectLimit} onChange={(event) => setCollectLimit(Number(event.target.value))} className="input-admin w-28"><option value={5}>采集 5 个</option><option value={10}>采集 10 个</option><option value={20}>采集 20 个</option><option value={30}>采集 30 个</option></select><button type="button" disabled={busy === 'collect'} onClick={() => void collect()} className="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-medium text-white">{busy === 'collect' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}采集候选商品</button></div>
+          <div className="mt-3 flex items-center justify-between"><button type="button" onClick={() => setManualOpen(!manualOpen)} className="flex items-center gap-1 text-[11px] text-slate-500">{manualOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}通过商品链接导入</button><button type="button" onClick={loadDemo} className="text-[11px] font-medium text-blue-600">载入示例</button></div>
+          {manualOpen && <div className="mt-4 flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="relative flex-1"><Link2 className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={manualUrl} onChange={(event) => setManualUrl(event.target.value)} placeholder="输入商品链接，自动解析标题和图片" className="input-admin h-10 pl-10" /></div><button type="button" disabled={busy === 'manual'} onClick={() => void addManual()} className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-slate-800 px-4 text-[11px] text-white">{busy === 'manual' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}导入数据源</button></div>}
         </div>
         {candidateProducts.length > 0 && <div className="border-t border-slate-100 px-5 py-4"><div className="mb-3 flex items-center justify-between"><p className="text-xs font-medium text-slate-700">待确认候选 <span className="ml-1 text-blue-600">{candidateProducts.filter((product) => product.selected).length}/{candidateProducts.length}</span></p><button type="button" disabled={busy === 'confirm'} onClick={() => void confirmCandidates()} className="flex h-8 items-center gap-1 rounded-lg bg-blue-600 px-3 text-[11px] text-white"><Check className="h-3.5 w-3.5" />确认加入数据源</button></div><ProductGrid products={candidateProducts} onToggle={toggleCandidate} /></div>}
       </section>

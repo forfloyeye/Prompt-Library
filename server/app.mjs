@@ -6,6 +6,7 @@ import express from 'express'
 import multer from 'multer'
 import { collectDouyin } from './collect.mjs'
 import { collectTaobao } from './taobao.mjs'
+import { collectProducts, resolveProductLink } from './product-source.mjs'
 import { addImageType, createAnalysisRun, createAsset, createCategory, deleteAsset, importProducts, readLibrary, removeProduct, updateAsset } from './library.mjs'
 import { demoPromptAssets } from './demo-library.mjs'
 import { publicConfig, readConfig, saveConfig } from './config.mjs'
@@ -131,6 +132,18 @@ export function createApp({ dataDir, serveStatic = false }) {
   })
   app.post('/api/products', (request, response, next) => {
     try { response.status(201).json(importProducts(dataDir, String(request.body?.category ?? ''), Array.isArray(request.body?.products) ? request.body.products : [])) } catch (error) { next(error) }
+  })
+  app.post('/api/products/collect', async (request, response, next) => {
+    try {
+      const category = String(request.body?.category ?? '').trim()
+      if (!category) return response.status(400).json({ error: '请输入商品类目' })
+      const platform = request.body?.platform === 'douyin' ? 'douyin' : 'taobao'
+      const limit = Math.max(1, Math.min(50, Number(request.body?.limit) || 10))
+      response.json({ products: await collectProducts(readConfig(dataDir), platform, { category, limit }) })
+    } catch (error) { next(error) }
+  })
+  app.post('/api/products/resolve', async (request, response, next) => {
+    try { response.json(await resolveProductLink(readConfig(dataDir), String(request.body?.url ?? ''), request.body?.platform === 'douyin' ? 'douyin' : 'taobao')) } catch (error) { next(error) }
   })
   app.delete('/api/products/:id', (request, response, next) => {
     try { removeProduct(dataDir, request.params.id, demoPromptAssets); response.status(204).end() } catch (error) { next(error) }
