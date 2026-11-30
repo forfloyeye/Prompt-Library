@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { createDemoAnalysisResult, demoProducts } from '../src/data/imageDemo'
 
-describe('createDemoAnalysisResult', () => {
-  it('creates product analysis and two draft candidates per selected image type', () => {
-    const result = createDemoAnalysisResult(['AI 主图'], ['品牌首图', '商品细节图', '核心卖点图'], ['即梦', 'Midjourney'])
-    expect(result.analyses).toHaveLength(demoProducts.length)
-    expect(result.candidates).toHaveLength(6)
+describe('category-level demo aggregation', () => {
+  it('analyses ten products and creates exactly three candidates for every main/detail image type', () => {
+    const result = createDemoAnalysisResult()
+    expect(demoProducts).toHaveLength(10)
+    expect(result.analyses).toHaveLength(10)
+    expect(result.analyses.every((analysis) => analysis.extractedPrompt.length > 0)).toBe(true)
+    expect(result.candidates).toHaveLength(39)
+    expect(result.candidates.filter((candidate) => candidate.scene === 'AI 主图')).toHaveLength(21)
+    expect(result.candidates.filter((candidate) => candidate.scene === 'AI 详情图')).toHaveLength(18)
     expect(result.candidates.every((candidate) => candidate.status === 'draft')).toBe(true)
-    expect(result.candidates.every((candidate) => candidate.modelVariants.map((variant) => variant.tool).join(',') === '即梦,Midjourney')).toBe(true)
+    expect(result.candidates.every((candidate) => (candidate.modelVariants ?? []).length === 0)).toBe(true)
+    expect(result.candidates[0].source.title).toContain('10 个商品聚合分析')
   })
 })

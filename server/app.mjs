@@ -130,27 +130,20 @@ export function createApp({ dataDir, serveStatic = false }) {
     try {
       const category = String(request.body?.category ?? '').trim()
       if (!category) return response.status(400).json({ error: '请输入商品类目' })
-      const products = await collectTaobao(readConfig(dataDir), { category, limit: Math.max(1, Math.min(30, Number(request.body?.limit) || 20)) })
+      const products = await collectTaobao(readConfig(dataDir), { category, limit: 10 })
       response.json({ products })
     } catch (error) { next(error) }
   })
   app.post('/api/images/upload', imageUpload.array('images', 9), (request, response) => {
     if (!request.files?.length) return response.status(400).json({ error: '请选择商品图片' })
     response.status(201).json({ images: request.files.map((file) => ({
-      id: randomUUID(),
-      filename: file.originalname,
-      fileUrl: `/media/images/${file.filename}`,
-      publicUrl: `/media/images/${file.filename}`,
+      id: randomUUID(), filename: file.originalname, fileUrl: `/media/images/${file.filename}`, publicUrl: `/media/images/${file.filename}`,
     })) })
   })
   app.post('/api/image-analysis', async (request, response, next) => {
     try {
       const products = request.body?.products
-      if (!Array.isArray(products) || products.length < 1 || products.length > 3) return response.status(400).json({ error: '请选择 1—3 个参考商品' })
-      const imageTypes = Array.isArray(request.body?.imageTypes) ? request.body.imageTypes.slice(0, 3).map(String) : []
-      const tools = Array.isArray(request.body?.tools) ? request.body.tools.slice(0, 4).map(String).filter(Boolean) : []
-      if (!imageTypes.length) return response.status(400).json({ error: '请选择至少一种图片类型' })
-      if (!tools.length) return response.status(400).json({ error: '请选择至少一个生图工具' })
+      if (!Array.isArray(products) || products.length !== 10) return response.status(400).json({ error: '请先准备恰好 10 个参考商品，再进行类目聚合分析' })
       const inputs = products.map((product) => ({
         id: String(product.id), title: String(product.title ?? ''), url: String(product.url ?? ''), sales: product.sales,
         productText: String(product.productText ?? ''),
@@ -166,14 +159,7 @@ export function createApp({ dataDir, serveStatic = false }) {
       const config = readConfig(dataDir)
       if (!config.apiKey || !config.baseUrl || !config.visionModel) return response.status(400).json({ error: '请先在“模型设置”中填写 API 地址、API Key 和视觉模型。' })
       const { analyzeImageWorkspace } = await import('./image-analysis.mjs')
-      const result = await analyzeImageWorkspace({
-        products: inputs,
-        category: String(request.body?.category ?? ''),
-        scene: String(request.body?.scene ?? 'AI 主图'),
-        imageTypes,
-        tools,
-        config,
-      })
+      const result = await analyzeImageWorkspace({ products: inputs, category: String(request.body?.category ?? ''), config })
       response.json(result)
     } catch (error) { next(error) }
   })

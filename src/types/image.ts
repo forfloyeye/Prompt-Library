@@ -32,7 +32,7 @@ export interface PromptAsset {
   productConstraints: string
   validationNotes: string
   source: PromptSource
-  modelVariants: ModelVariant[]
+  modelVariants?: ModelVariant[]
   isExample?: boolean
 }
 
@@ -52,7 +52,6 @@ export interface LibraryFilters {
   category?: string
   scene?: string
   imageType?: string
-  tool?: string
   status?: string
 }
 
@@ -79,6 +78,7 @@ export interface ProductImageAnalysis {
   lighting: string
   reusableMethods: string
   avoidCopying: string
+  extractedPrompt: string
   evidenceWarning: string
 }
 

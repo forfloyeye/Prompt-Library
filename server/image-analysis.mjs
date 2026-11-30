@@ -2,6 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
+const aggregationTypes = {
+  'AI 主图': ['白底图', '品牌首图', '核心卖点图', '功能演示图', '商品细节图', '多角度图', '产品对比图'],
+  'AI 详情图': ['核心卖点图', '功能演示图', '材质工艺图', '规格参数图', '使用场景图', '产品对比图'],
+}
+
 function parseJson(text) {
   if (typeof text !== 'string') throw new Error('模型没有返回有效的 JSON')
   const value = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
@@ -11,13 +16,14 @@ function parseJson(text) {
 export function parseProductImageAnalysis(text) {
   const result = parseJson(text)
   if (!result?.analysis || typeof result.analysis !== 'object') throw new Error('模型结果缺少商品图文分析')
+  if (!String(result.analysis.extractedPrompt ?? '').trim()) throw new Error('每个商品分析必须包含提示词草稿')
   return result
 }
 
 export function parseImageCandidates(text, imageTypes) {
   const result = parseJson(text)
-  if (!Array.isArray(result.candidates) || result.candidates.length !== imageTypes.length * 2) {
-    throw new Error('每种图片类型必须生成 2 套候选提示词')
+  if (!Array.isArray(result.candidates) || result.candidates.length !== imageTypes.length * 3) {
+    throw new Error('每种图片类型必须生成 3 套候选提示词')
   }
   return result
 }
@@ -32,7 +38,7 @@ async function requestChat(config, messages, fetcher) {
   const response = await fetcher(`${config.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
-    body: JSON.stringify({ model: config.visionModel, messages, temperature: 0.35, max_tokens: 10000 }),
+    body: JSON.stringify({ model: config.visionModel, messages, temperature: 0.35, max_tokens: 20000 }),
     signal: AbortSignal.timeout(180000),
   })
   if (!response.ok) throw new Error(`模型接口返回 ${response.status}`)
@@ -64,13 +70,11 @@ async function imageDataUrl(image, fetcher) {
 async function analyzeProduct(product, category, config, fetcher) {
   const content = [{
     type: 'text',
-    text: `你是电商视觉分析师。分析「${category}」商品的标题、文案和所附图片。商品标题：${product.title}\n商品文案：${product.productText || '未提供'}\n\n输出核心卖点、目标人群、视觉表现、构图、光线、可复用手法和不应复制的内容。高销量不代表图片质量，不作转化因果推断。没有图片证据时明确提示，不编造。只返回 JSON：{"analysis":{"productSummary":"","audience":"","visualSummary":"","composition":"","lighting":"","reusableMethods":"","avoidCopying":"","evidenceWarning":""}}`,
+    text: `你是电商视觉分析师。分析「${category}」商品的标题、文案和所附图片。商品标题：${product.title}\n商品文案：${product.productText || '未提供'}\n\n输出核心卖点、目标人群、视觉表现、构图、光线、可复用手法、不应复制的内容，以及一条基于该商品图片写法的通用生图提示词草稿。高销量不代表图片质量，不作转化因果推断。没有图片证据时明确提示，不编造。只返回 JSON：{"analysis":{"productSummary":"","audience":"","visualSummary":"","composition":"","lighting":"","reusableMethods":"","avoidCopying":"","extractedPrompt":"","evidenceWarning":""}}`,
   }]
-  const publicImages = []
   for (const image of product.images.slice(0, 9)) {
     const dataUrl = await imageDataUrl(image, fetcher)
     if (dataUrl) content.push({ type: 'image_url', image_url: { url: dataUrl } })
-    if (image.publicUrl) publicImages.push(image.publicUrl)
   }
   const text = await requestChat(config, [{ role: 'user', content }], fetcher)
   const { analysis } = parseProductImageAnalysis(text)
@@ -83,45 +87,47 @@ async function analyzeProduct(product, category, config, fetcher) {
     lighting: String(analysis.lighting ?? ''),
     reusableMethods: String(analysis.reusableMethods ?? ''),
     avoidCopying: String(analysis.avoidCopying ?? ''),
-    evidenceWarning: publicImages.length || product.images.length ? String(analysis.evidenceWarning ?? '') : '未提供商品图片，本次主要基于商品文案分析。',
+    extractedPrompt: String(analysis.extractedPrompt),
+    evidenceWarning: product.images.length ? String(analysis.evidenceWarning ?? '') : '未提供商品图片，本次主要基于商品文案分析。',
   }
 }
 
-export async function analyzeImageWorkspace({ products, category, scene, imageTypes, tools, config, fetcher = fetch }) {
-  const analyses = []
-  for (const product of products.slice(0, 3)) analyses.push(await analyzeProduct(product, category, config, fetcher))
-  const prompt = `你是电商图片提示词专家。基于商品图文分析，为类目「${category}」、业务场景「${scene}」生成候选提示词。\n分析依据：${JSON.stringify(analyses)}\n图片类型：${JSON.stringify(imageTypes)}\n生图工具：${JSON.stringify(tools)}\n\n每种图片类型严格生成 2 套候选，顺序与图片类型一致。每套包含通用基础提示词、负面约束、商品一致性要求，以及每个生图工具对应的 modelVariants。突出构图、场景、商品占比、光线、材质、镜头和文案留白，不复制品牌文案，不编造属性。只返回 JSON：{"candidates":[{"name":"","summary":"","basePrompt":"","negativePrompt":"","productConstraints":"","modelVariants":[{"tool":"","prompt":"","negativePrompt":""}]}]}`
+async function aggregateScene(scene, analyses, category, config, fetcher) {
+  const imageTypes = aggregationTypes[scene]
+  const prompt = `你是电商视觉策略与提示词专家。现在需要对同一类目的 10 个商品做二次归纳，而不是复制任何单个商品。\n类目：${category}\n目标场景：${scene}\n10 份逐商品分析与提示词草稿：${JSON.stringify(analyses)}\n需要覆盖的图片类型：${JSON.stringify(imageTypes)}\n\n要求：\n1. 先提炼 10 份结果的共性、差异和适合该类目的视觉规律。\n2. 每种图片类型严格生成 3 条差异化提示词，顺序与图片类型列表一致，每条分别偏向场景化、卖点聚焦、细节信任，但不必在名称中使用固定后缀。\n3. 提示词是类目级通用资产，不包含某个参考商品的标题、品牌、店铺或独有结构。\n4. 每条包含名称、创意说明、基础提示词、负面约束和商品一致性要求；提示词包含场景、构图、商品占比、光线、材质、镜头和文案留白。\n5. 不处理生图工具适配，不承诺销量，不编造商品属性。\n6. 只返回 JSON：{"candidates":[{"name":"","summary":"","basePrompt":"","negativePrompt":"","productConstraints":""}]}`
   const text = await requestChat(config, [{ role: 'user', content: prompt }], fetcher)
-  const { candidates } = parseImageCandidates(text, imageTypes)
+  return parseImageCandidates(text, imageTypes).candidates
+}
+
+export async function analyzeImageWorkspace({ products, category, config, fetcher = fetch }) {
+  if (!Array.isArray(products) || products.length !== 10) throw new Error('类目聚合分析必须提供恰好 10 个商品')
+  const analyses = []
+  for (const product of products) analyses.push(await analyzeProduct(product, category, config, fetcher))
+
   const now = new Date().toISOString()
-  const first = products[0]
-  const firstAnalysis = analyses[0]
-  return {
-    analyses,
-    candidates: candidates.map((candidate, index) => ({
+  const candidates = []
+  for (const scene of ['AI 主图', 'AI 详情图']) {
+    const imageTypes = aggregationTypes[scene]
+    const aggregated = await aggregateScene(scene, analyses, category, config, fetcher)
+    aggregated.forEach((candidate, index) => candidates.push({
       id: randomUUID(),
-      name: String(candidate.name ?? `${category}${imageTypes[Math.floor(index / 2)]}`),
+      name: String(candidate.name ?? `${category}${imageTypes[Math.floor(index / 3)]}`),
       category,
       scene,
-      imageType: imageTypes[Math.floor(index / 2)],
-      status: 'draft',
-      createdAt: now,
-      updatedAt: now,
+      imageType: imageTypes[Math.floor(index / 3)],
+      status: 'draft', createdAt: now, updatedAt: now,
       summary: String(candidate.summary ?? ''),
       basePrompt: String(candidate.basePrompt ?? ''),
       negativePrompt: String(candidate.negativePrompt ?? ''),
       productConstraints: String(candidate.productConstraints ?? ''),
       validationNotes: '',
       source: {
-        title: String(first.title ?? ''),
-        url: String(first.url ?? ''),
-        sales: first.sales,
-        analysis: firstAnalysis.visualSummary,
-        images: first.images.map((image) => image.publicUrl).filter(Boolean).slice(0, 9),
+        title: `${category} · 10 个商品聚合分析`, url: '',
+        analysis: `综合 10 个商品的标题、主图、详情图、详情文案和逐商品提示词草稿，归纳${scene}的共性视觉方法。`,
+        images: products.slice(0, 3).flatMap((product) => product.images.map((image) => image.publicUrl).filter(Boolean)).slice(0, 9),
       },
-      modelVariants: Array.isArray(candidate.modelVariants) ? candidate.modelVariants.map((variant) => ({
-        id: randomUUID(), tool: String(variant.tool ?? ''), prompt: String(variant.prompt ?? ''), negativePrompt: String(variant.negativePrompt ?? ''), updatedAt: now,
-      })).filter((variant) => variant.tool) : [],
-    })),
+      modelVariants: [],
+    }))
   }
+  return { analyses, candidates }
 }

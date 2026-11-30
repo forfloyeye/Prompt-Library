@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, CheckCircle2, Copy, ExternalLink, FileImage, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import { Check, CheckCircle2, Copy, ExternalLink, FileImage, Pencil, Save, Trash2, X } from 'lucide-react'
 import type { PromptAsset } from '@/types/image'
 
 export function PromptDrawer({ asset, onClose, onUpdate, onDelete }: {
@@ -62,21 +62,6 @@ export function PromptDrawer({ asset, onClose, onUpdate, onDelete }: {
           <section>
             <SectionTitle>通用基础提示词</SectionTitle>
             {editing ? <textarea value={draft.basePrompt} onChange={(event) => setDraft({ ...draft, basePrompt: event.target.value })} rows={7} className="input-admin resize-none font-mono text-[11px] leading-5" /> : <PromptBox text={draft.basePrompt} copied={copied === 'base'} onCopy={() => void copy('base', draft.basePrompt)} />}
-          </section>
-
-          <section>
-            <div className="flex items-center justify-between"><SectionTitle>生图工具适配（{draft.modelVariants.length}）</SectionTitle>{editing && <button type="button" onClick={() => setDraft({ ...draft, modelVariants: [...draft.modelVariants, { id: crypto.randomUUID(), tool: '通用', prompt: draft.basePrompt, negativePrompt: draft.negativePrompt, updatedAt: new Date().toISOString() }] })} className="flex items-center gap-1 text-[11px] font-medium text-blue-600"><Plus className="h-3.5 w-3.5" />新增适配</button>}</div>
-            <div className="mt-3 space-y-3">
-              {draft.modelVariants.map((variant, index) => (
-                <div key={variant.id} className="rounded-lg border border-slate-200">
-                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-3 py-2">
-                    {editing ? <input value={variant.tool} onChange={(event) => setDraft({ ...draft, modelVariants: draft.modelVariants.map((item, itemIndex) => itemIndex === index ? { ...item, tool: event.target.value } : item) })} className="bg-transparent text-[11px] font-semibold text-slate-700 outline-none" /> : <span className="text-[11px] font-semibold text-slate-700">{variant.tool}</span>}
-                    {!editing && <button type="button" onClick={() => void copy(variant.id, variant.prompt)} className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-blue-600">{copied === variant.id ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}复制</button>}
-                  </div>
-                  {editing ? <textarea value={variant.prompt} onChange={(event) => setDraft({ ...draft, modelVariants: draft.modelVariants.map((item, itemIndex) => itemIndex === index ? { ...item, prompt: event.target.value } : item) })} rows={5} className="w-full resize-none rounded-b-lg px-3 py-2 font-mono text-[11px] leading-5 text-slate-600 outline-none" /> : <p className="whitespace-pre-wrap px-3 py-3 font-mono text-[11px] leading-5 text-slate-600">{variant.prompt}</p>}
-                </div>
-              ))}
-            </div>
           </section>
 
           <section className="grid gap-4">
