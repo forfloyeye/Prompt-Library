@@ -184,7 +184,9 @@ export function createApp({ dataDir, serveStatic = false }) {
         }) : [],
       }))
       const config = readConfig(dataDir)
-      if (!config.apiKey || !config.baseUrl || !config.visionModel) return response.status(400).json({ error: '请先在“模型设置”中填写 API 地址、API Key 和视觉模型。' })
+      const { isOllamaConfig, ensureOllamaReady } = await import('./ollama.mjs')
+      if (isOllamaConfig(config)) await ensureOllamaReady(config)
+      else if (!config.apiKey || !config.baseUrl || !config.visionModel) return response.status(400).json({ error: '本地视觉模型未就绪，请启动 Ollama；远程接口则需在模型设置中配置。' })
       const { analyzeImageWorkspace } = await import('./image-analysis.mjs')
       const result = await analyzeImageWorkspace({ products: inputs, category: String(request.body?.category ?? ''), config })
       response.json(result)

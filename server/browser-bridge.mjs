@@ -47,7 +47,7 @@ const detailExtractor = `(() => {
   const images = Array.from(document.images).map((img) => ({ src: img.currentSrc || img.src, width: img.naturalWidth, height: img.naturalHeight }))
     .filter((img) => img.src && /alicdn\\.com/.test(img.src) && !/qrcode|codecdn|avatar|logo|tps-/.test(img.src))
   const unique = [...new Map(images.map((img) => [img.src, img])).values()]
-  const main = unique.find((img) => /item_pic/.test(img.src)) || unique.find((img) => img.width >= 300 && img.height >= 300)
+  const main = unique.find((img) => /item_pic/.test(img.src)) || unique.find((img) => img.width >= 1000 && img.height >= 1000) || unique.find((img) => img.width >= 500 && img.height >= 500)
   const text = document.body.innerText || ''
   return {
     title: document.title.replace(/[-_]?(淘宝网|天猫)$/,'').trim(),

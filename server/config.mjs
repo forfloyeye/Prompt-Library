@@ -2,7 +2,7 @@ import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const defaults = { baseUrl: '', apiKey: '', visionModel: '', transcriptionModel: '', collectorUrl: '', taobaoCollectorUrl: '' }
+const defaults = { baseUrl: 'http://127.0.0.1:11434', apiKey: '', visionModel: 'qwen3-vl:2b', transcriptionModel: '', collectorUrl: '', taobaoCollectorUrl: '' }
 
 function cleanUrl(value, label = '服务地址') {
   const text = String(value ?? '').trim().replace(/\/$/, '')
@@ -19,9 +19,9 @@ export function readConfig(dataDir) {
   let saved = {}
   try { saved = JSON.parse(fs.readFileSync(configPath(dataDir), 'utf8')) } catch (error) { if (error.code !== 'ENOENT') saved = {} }
   return {
-    baseUrl: saved.baseUrl ?? process.env.AI_BASE_URL ?? defaults.baseUrl,
+    baseUrl: saved.baseUrl || process.env.AI_BASE_URL || defaults.baseUrl,
     apiKey: saved.apiKey ?? process.env.AI_API_KEY ?? defaults.apiKey,
-    visionModel: saved.visionModel ?? process.env.AI_VISION_MODEL ?? defaults.visionModel,
+    visionModel: saved.visionModel || process.env.AI_VISION_MODEL || defaults.visionModel,
     transcriptionModel: saved.transcriptionModel ?? process.env.AI_TRANSCRIPTION_MODEL ?? defaults.transcriptionModel,
     collectorUrl: saved.collectorUrl ?? process.env.DOUYIN_COLLECTOR_URL ?? defaults.collectorUrl,
     taobaoCollectorUrl: saved.taobaoCollectorUrl ?? process.env.TAOBAO_COLLECTOR_URL ?? defaults.taobaoCollectorUrl,

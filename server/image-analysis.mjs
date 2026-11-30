@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { isOllamaConfig, ollamaChat } from './ollama.mjs'
 
 const aggregationTypes = {
   'AI 主图': ['白底图', '品牌首图', '核心卖点图', '功能演示图', '商品细节图', '多角度图', '产品对比图'],
@@ -35,6 +36,7 @@ function messageText(message) {
 }
 
 async function requestChat(config, messages, fetcher) {
+  if (isOllamaConfig(config)) return ollamaChat(config, messages, fetcher)
   const response = await fetcher(`${config.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },

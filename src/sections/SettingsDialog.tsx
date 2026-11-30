@@ -71,7 +71,7 @@ export function SettingsDialog({ open, onOpenChange, onSaved }: { open: boolean;
           <div className="space-y-5 px-6 py-5">
             <div>
               <h3 className="text-sm font-semibold text-slate-800">AI 分析模型</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-400">使用兼容 OpenAI Chat Completions 的多模态接口。真实商品图文分析需要 API 地址、密钥和视觉模型。</p>
+              <p className="mt-1 text-xs leading-5 text-slate-400">默认使用本机 Ollama 的 qwen3-vl:2b 视觉模型，无需 API Key。下方仅用于需要时切换远程接口。</p>
             </div>
             <label className="block text-xs font-medium text-slate-600">API 地址
               <Input value={config.baseUrl} onChange={(event) => setConfig({ ...config, baseUrl: event.target.value })} placeholder="https://api.example.com/v1" className="mt-2 h-10 rounded-xl shadow-none" />
