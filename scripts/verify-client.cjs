@@ -47,7 +47,9 @@ async function verify() {
     await page.getByRole('button', { name: '保存类型' }).click()
     await page.getByText(typeName, { exact: true }).waitFor()
 
-    await page.getByRole('button', { name: '图文分析', exact: true }).click()
+    await page.getByRole('button', { name: '提示词库', exact: true }).click()
+    await page.getByRole('button', { name: '添加商品', exact: true }).click()
+    await page.getByRole('dialog', { name: '类目商品分析' }).waitFor()
     await page.getByLabel('采集平台').selectOption('douyin')
     await page.getByLabel('采集平台').selectOption('taobao')
     await page.getByText('通过商品链接导入', { exact: true }).click()
@@ -72,10 +74,12 @@ async function verify() {
     await page.getByRole('button', { name: '保存到资产库' }).first().click()
     await page.getByText('已追加', { exact: true }).first().waitFor()
     await page.getByRole('button', { name: '返回资产库' }).click()
+    await page.getByRole('dialog', { name: '类目商品分析' }).waitFor({ state: 'hidden' })
 
     await page.getByRole('button', { name: /^商品管理/ }).click()
     if (await page.getByTitle('移除商品').count() !== 10) throw new Error('商品数据源数量不正确')
     await page.getByTitle('移除商品').first().click()
+    await page.waitForFunction(() => document.querySelectorAll('[title="移除商品"]').length === 9)
     if (await page.getByTitle('移除商品').count() !== 9) throw new Error('商品移除未生效')
     await page.getByRole('button', { name: /^分析记录/ }).click()
     await page.getByText('使用 10 个有效商品追加分析').waitFor()

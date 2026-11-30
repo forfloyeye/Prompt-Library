@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, FileImage, History, Image, Layers, Package, RotateCcw, Video } from 'lucide-react'
+import { BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, FileImage, History, Image, Layers, Package, RotateCcw, Video, X } from 'lucide-react'
 import { filterPromptAssets } from '@/lib/library'
 import { buildCategoryTree, filterAssetsByCategory, firstCategoryWithAssets } from '@/lib/category'
 import { PromptDrawer } from '@/sections/PromptDrawer'
 import { CategoryTree } from '@/sections/CategoryTree'
 import { DataSourcePanel } from '@/sections/DataSourcePanel'
 import { AnalysisHistory } from '@/sections/AnalysisHistory'
+import { ImageAnalysis } from '@/sections/ImageAnalysis'
 import type { CategoryNode, LibraryFilters, PromptAsset } from '@/types/image'
 import type { useLibrary } from '@/hooks/useLibrary'
 
@@ -13,12 +14,13 @@ type Library = ReturnType<typeof useLibrary>
 type ContentGroup = 'main' | 'detail' | 'video'
 type CategoryView = 'assets' | 'sources' | 'history'
 
-export function LibraryHome({ library, search, onSearch, onNewAnalysis }: { library: Library; search: string; onSearch: (value: string) => void; onNewAnalysis: () => void }) {
+export function LibraryHome({ library, search, onSearch }: { library: Library; search: string; onSearch: (value: string) => void }) {
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem('prompt-library.selected-category') ?? '')
   const [group, setGroup] = useState<ContentGroup>('main')
   const [view, setView] = useState<CategoryView>('assets')
   const [filters, setFilters] = useState<LibraryFilters>({ imageType: 'all', status: 'all' })
   const [selectedAssetId, setSelectedAssetId] = useState('')
+  const [analysisOpen, setAnalysisOpen] = useState(false)
   const [copied, setCopied] = useState('')
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const nodes = useMemo(() => buildCategoryTree(library.assets, library.categories), [library.assets, library.categories])
@@ -32,7 +34,7 @@ export function LibraryHome({ library, search, onSearch, onNewAnalysis }: { libr
   const selectedAsset = library.assets.find((asset) => asset.id === selectedAssetId)
   const selectedTypes = library.imageTypes.filter((type) => type.scene !== '整套商品图')
   const selectCategory = (node: CategoryNode) => { setSelectedId(node.id); localStorage.setItem('prompt-library.selected-category', node.id); setOpenGroups({}) }
-  const openAnalysis = () => { localStorage.setItem('prompt-library.analysis-category', selectedNode?.name ?? ''); onNewAnalysis() }
+  const openAnalysis = () => { localStorage.setItem('prompt-library.analysis-category', selectedNode?.name ?? ''); setAnalysisOpen(true) }
   const copy = async (id: string, text: string) => { await navigator.clipboard.writeText(text); setCopied(id); window.setTimeout(() => setCopied(''), 1500) }
   const reset = () => { setFilters({ imageType: 'all', status: 'all' }); onSearch('') }
   const groups = useMemo(() => {
@@ -84,6 +86,13 @@ export function LibraryHome({ library, search, onSearch, onNewAnalysis }: { libr
         </div>
       </div>
       {selectedAsset && <PromptDrawer key={`${selectedAsset.id}:${selectedAsset.updatedAt}`} asset={selectedAsset} onClose={() => setSelectedAssetId('')} onUpdate={library.updateAsset} onDelete={library.deleteAsset} />}
+      {analysisOpen && <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/25 p-4 backdrop-blur-[3px]">
+        <button type="button" aria-label="关闭类目分析" onClick={() => setAnalysisOpen(false)} className="absolute inset-0" />
+        <div role="dialog" aria-label="类目商品分析" className="relative flex h-[92vh] w-[min(1240px,calc(100vw-48px))] flex-col overflow-hidden rounded-2xl border border-white/60 bg-[#f3f6fa] shadow-[0_28px_90px_rgba(15,23,42,.24)]">
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white/90 px-5 py-3 backdrop-blur-xl"><div><p className="text-sm font-semibold text-slate-800">{selectedNode?.name} · 商品采集与追加分析</p><p className="mt-0.5 text-[10px] text-slate-400">当前类目内完成，不会跳转页面</p></div><button type="button" aria-label="关闭分析弹窗" onClick={() => setAnalysisOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button></div>
+          <div className="flex-1 overflow-y-auto p-5"><ImageAnalysis key={selectedNode?.id} library={library} onDone={() => setAnalysisOpen(false)} /></div>
+        </div>
+      </div>}
     </div>
   )
 }
