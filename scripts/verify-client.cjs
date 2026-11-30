@@ -16,7 +16,7 @@ async function verify() {
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
     await page.waitForLoadState('networkidle')
-    await page.getByRole('heading', { name: '提示词资产库' }).waitFor()
+    await page.getByText('提示词资产库', { exact: true }).first().waitFor()
     await page.getByRole('heading', { name: '保温杯', exact: true }).waitFor()
     await page.getByRole('button', { name: '视频提示词', exact: true }).click()
     await page.getByText('视频提示词分组已就绪').waitFor()
@@ -34,7 +34,7 @@ async function verify() {
     await page.getByPlaceholder('别名，多个用逗号分隔（可选）').fill('宠物')
     await page.getByRole('button', { name: '保存类目' }).click()
     await page.getByRole('button', { name: `选择类目 ${categoryName}` }).click()
-    await page.getByText('当前范围 0 条资产').waitFor()
+    await page.getByText(/0 条资产 · 更新/).waitFor()
     await page.getByRole('button', { name: '选择类目 家居生活/餐饮具/保温杯' }).click()
     await page.screenshot({ path: path.join(artifacts, 'image-library-home.png'), fullPage: true })
 

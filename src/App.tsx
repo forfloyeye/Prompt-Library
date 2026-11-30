@@ -59,7 +59,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="p-7">
+        <main className="p-5">
           {library.error && <div className="mb-4 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 shadow-sm"><span>{library.error}</span><button type="button" onClick={() => void library.refresh()} className="font-medium">重新加载</button></div>}
           {page === 'library' && <LibraryHome library={library} search={search} onSearch={setSearch} onNewAnalysis={() => setPage('analysis')} />}
           {page === 'analysis' && <ImageAnalysis library={library} onDone={() => setPage('library')} />}
