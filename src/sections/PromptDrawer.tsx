@@ -34,9 +34,9 @@ export function PromptDrawer({ asset, onClose, onUpdate, onDelete }: {
 
   return (
     <div className="fixed inset-0 z-50">
-      <button type="button" aria-label="关闭详情" onClick={onClose} className="absolute inset-0 bg-slate-900/25 backdrop-blur-[1px]" />
-      <aside className="absolute inset-y-0 right-0 flex w-[650px] max-w-[calc(100%-40px)] flex-col bg-white shadow-2xl">
-        <header className="border-b border-slate-200 px-5 py-4">
+      <button type="button" aria-label="关闭详情" onClick={onClose} className="absolute inset-0 bg-slate-900/20 backdrop-blur-[2px]" />
+      <aside className="absolute inset-y-3 right-3 flex w-[650px] max-w-[calc(100%-40px)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_24px_70px_rgba(15,23,42,.18)]">
+        <header className="border-b border-slate-200/80 bg-gradient-to-br from-white to-blue-50/30 px-5 py-4">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2"><span className="rounded bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700">{asset.scene}</span><span className="rounded bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{asset.imageType}</span><span className={`rounded-full px-2 py-1 text-[10px] ${asset.status === 'verified' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{asset.status === 'verified' ? '已验证' : '草稿'}</span></div>

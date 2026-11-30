@@ -63,7 +63,7 @@ export function SettingsDialog({ open, onOpenChange, onSaved }: { open: boolean;
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl border-slate-200 p-0 sm:max-w-[560px]">
         <DialogHeader className="border-b border-slate-100 px-6 py-5 text-left">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Settings2 className="h-4 w-4" /></span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Settings2 className="h-4 w-4" /></span>
             <div><DialogTitle className="text-base">模型与采集设置</DialogTitle><DialogDescription className="mt-1 text-xs">配置仅保存在本机，不会上传到代码仓库。</DialogDescription></div>
           </div>
         </DialogHeader>
@@ -92,7 +92,7 @@ export function SettingsDialog({ open, onOpenChange, onSaved }: { open: boolean;
         )}
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
           <Button variant="ghost" onClick={() => onOpenChange(false)} className="rounded-xl">取消</Button>
-          <Button disabled={saving || loading} onClick={() => void save()} className="rounded-xl bg-indigo-600 hover:bg-indigo-700">{saving ? <LoaderCircle className="animate-spin" /> : <Save />}保存设置</Button>
+          <Button disabled={saving || loading} onClick={() => void save()} className="rounded-xl bg-blue-600 hover:bg-blue-700">{saving ? <LoaderCircle className="animate-spin" /> : <Save />}保存设置</Button>
         </div>
       </DialogContent>
     </Dialog>
