@@ -94,13 +94,13 @@ async function analyzeProduct(product, category, config, fetcher) {
 
 async function aggregateScene(scene, analyses, category, config, fetcher) {
   const imageTypes = aggregationTypes[scene]
-  const prompt = `你是电商视觉策略与提示词专家。现在需要对同一类目的 10 个商品做二次归纳，而不是复制任何单个商品。\n类目：${category}\n目标场景：${scene}\n10 份逐商品分析与提示词草稿：${JSON.stringify(analyses)}\n需要覆盖的图片类型：${JSON.stringify(imageTypes)}\n\n要求：\n1. 先提炼 10 份结果的共性、差异和适合该类目的视觉规律。\n2. 每种图片类型严格生成 3 条差异化提示词，顺序与图片类型列表一致，每条分别偏向场景化、卖点聚焦、细节信任，但不必在名称中使用固定后缀。\n3. 提示词是类目级通用资产，不包含某个参考商品的标题、品牌、店铺或独有结构。\n4. 每条包含名称、创意说明、基础提示词、负面约束和商品一致性要求；提示词包含场景、构图、商品占比、光线、材质、镜头和文案留白。\n5. 不处理生图工具适配，不承诺销量，不编造商品属性。\n6. 只返回 JSON：{"candidates":[{"name":"","summary":"","basePrompt":"","negativePrompt":"","productConstraints":""}]}`
+  const prompt = `你是电商视觉策略与提示词专家。现在需要对同一类目的 ${analyses.length} 个商品做二次归纳，而不是复制任何单个商品。\n类目：${category}\n目标场景：${scene}\n逐商品分析与提示词草稿：${JSON.stringify(analyses)}\n需要覆盖的图片类型：${JSON.stringify(imageTypes)}\n\n要求：\n1. 先提炼所有结果的共性、差异和适合该类目的视觉规律。\n2. 每种图片类型严格生成 3 条差异化提示词，顺序与图片类型列表一致，每条分别偏向场景化、卖点聚焦、细节信任。\n3. 提示词是类目级通用资产，不包含某个参考商品的标题、品牌、店铺或独有结构。\n4. 每条包含名称、创意说明、基础提示词、负面约束和商品一致性要求；提示词包含场景、构图、商品占比、光线、材质、镜头和文案留白。\n5. 不处理生图工具适配，不承诺销量，不编造商品属性。\n6. 只返回 JSON：{"candidates":[{"name":"","summary":"","basePrompt":"","negativePrompt":"","productConstraints":""}]}`
   const text = await requestChat(config, [{ role: 'user', content: prompt }], fetcher)
   return parseImageCandidates(text, imageTypes).candidates
 }
 
 export async function analyzeImageWorkspace({ products, category, config, fetcher = fetch }) {
-  if (!Array.isArray(products) || products.length !== 10) throw new Error('类目聚合分析必须提供恰好 10 个商品')
+  if (!Array.isArray(products) || products.length < 1 || products.length > 50) throw new Error('每次分析需要选择 1—50 个商品')
   const analyses = []
   for (const product of products) analyses.push(await analyzeProduct(product, category, config, fetcher))
 
@@ -110,21 +110,19 @@ export async function analyzeImageWorkspace({ products, category, config, fetche
     const imageTypes = aggregationTypes[scene]
     const aggregated = await aggregateScene(scene, analyses, category, config, fetcher)
     aggregated.forEach((candidate, index) => candidates.push({
-      id: randomUUID(),
-      name: String(candidate.name ?? `${category}${imageTypes[Math.floor(index / 3)]}`),
-      category,
-      scene,
-      imageType: imageTypes[Math.floor(index / 3)],
-      status: 'draft', createdAt: now, updatedAt: now,
-      summary: String(candidate.summary ?? ''),
-      basePrompt: String(candidate.basePrompt ?? ''),
-      negativePrompt: String(candidate.negativePrompt ?? ''),
-      productConstraints: String(candidate.productConstraints ?? ''),
-      validationNotes: '',
+      id: randomUUID(), name: String(candidate.name ?? `${category}${imageTypes[Math.floor(index / 3)]}`), category, scene,
+      imageType: imageTypes[Math.floor(index / 3)], status: 'draft', createdAt: now, updatedAt: now,
+      summary: String(candidate.summary ?? ''), basePrompt: String(candidate.basePrompt ?? ''),
+      negativePrompt: String(candidate.negativePrompt ?? ''), productConstraints: String(candidate.productConstraints ?? ''), validationNotes: '',
       source: {
-        title: `${category} · 10 个商品聚合分析`, url: '',
-        analysis: `综合 10 个商品的标题、主图、详情图、详情文案和逐商品提示词草稿，归纳${scene}的共性视觉方法。`,
+        title: `${category} · ${products.length} 个商品聚合分析`, url: '',
+        analysis: `综合 ${products.length} 个商品的标题、主图、详情图、详情文案和逐商品提示词草稿，归纳${scene}的共性视觉方法。`,
         images: products.slice(0, 3).flatMap((product) => product.images.map((image) => image.publicUrl).filter(Boolean)).slice(0, 9),
+        products: products.map((product) => ({
+          id: String(product.id), title: String(product.title), url: String(product.url ?? ''),
+          mainImage: String(product.images[0]?.publicUrl ?? ''),
+          detailImages: product.images.slice(1).map((image) => image.publicUrl).filter(Boolean).slice(0, 8),
+        })),
       },
       modelVariants: [],
     }))

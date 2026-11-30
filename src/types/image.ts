@@ -1,13 +1,8 @@
 export type BusinessScene = 'AI 主图' | 'AI 详情图' | '整套商品图'
 export type PromptStatus = 'draft' | 'verified'
 
-export interface ModelVariant {
-  id: string
-  tool: string
-  prompt: string
-  negativePrompt: string
-  updatedAt: string
-}
+export interface ModelVariant { id: string; tool: string; prompt: string; negativePrompt: string; updatedAt: string }
+export interface ReferenceProduct { id: string; title: string; url: string; mainImage: string; detailImages: string[] }
 
 export interface PromptSource {
   title: string
@@ -15,6 +10,7 @@ export interface PromptSource {
   sales?: number
   analysis: string
   images: string[]
+  products?: ReferenceProduct[]
 }
 
 export interface PromptAsset {
@@ -31,6 +27,7 @@ export interface PromptAsset {
   negativePrompt: string
   productConstraints: string
   validationNotes: string
+  analysisRunId?: string
   source: PromptSource
   modelVariants?: ModelVariant[]
   isExample?: boolean
@@ -47,13 +44,7 @@ export interface ImageTypeDefinition {
   createdAt: string
 }
 
-export interface LibraryFilters {
-  search?: string
-  category?: string
-  scene?: string
-  imageType?: string
-  status?: string
-}
+export interface LibraryFilters { search?: string; category?: string; scene?: string; imageType?: string; status?: string }
 
 export interface ProductReference {
   id: string
@@ -65,8 +56,15 @@ export interface ProductReference {
   mainImage: string
   detailImages: string[]
   productText: string
-  source: 'taobao' | 'manual' | 'example'
+  source: 'taobao' | 'douyin' | 'manual' | 'example'
   selected: boolean
+}
+
+export interface CategoryProduct extends ProductReference {
+  category: string
+  status: 'active'
+  addedAt: string
+  lastAnalyzedAt: string
 }
 
 export interface ProductImageAnalysis {
@@ -82,26 +80,18 @@ export interface ProductImageAnalysis {
   evidenceWarning: string
 }
 
-export interface CategoryDefinition {
+export interface CategoryDefinition { id: string; name: string; parentId: string | null; platformMappings: string[]; aliases: string[]; createdAt: string }
+export interface CategoryNode { id: string; name: string; path: string; parentId: string | null; children: CategoryNode[]; categoryKeys: string[]; assetCount: number }
+
+export interface AnalysisRun {
   id: string
-  name: string
-  parentId: string | null
-  platformMappings: string[]
-  aliases: string[]
+  category: string
   createdAt: string
-}
-
-export interface CategoryNode {
-  id: string
-  name: string
-  path: string
-  parentId: string | null
-  children: CategoryNode[]
-  categoryKeys: string[]
-  assetCount: number
-}
-
-export interface ImageAnalysisResult {
+  productIds: string[]
+  productSnapshot: CategoryProduct[]
   analyses: ProductImageAnalysis[]
-  candidates: PromptAsset[]
+  candidateIds: string[]
+  summary: string
 }
+
+export interface ImageAnalysisResult { analyses: ProductImageAnalysis[]; candidates: PromptAsset[]; analysisRunId?: string }

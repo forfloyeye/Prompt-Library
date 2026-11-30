@@ -1,49 +1,49 @@
 import { useMemo, useState } from 'react'
-import { BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, FileImage, Image, Layers, RotateCcw, Video } from 'lucide-react'
+import { BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, FileImage, History, Image, Layers, Package, RotateCcw, Video } from 'lucide-react'
 import { filterPromptAssets } from '@/lib/library'
 import { buildCategoryTree, filterAssetsByCategory, firstCategoryWithAssets } from '@/lib/category'
 import { PromptDrawer } from '@/sections/PromptDrawer'
 import { CategoryTree } from '@/sections/CategoryTree'
+import { DataSourcePanel } from '@/sections/DataSourcePanel'
+import { AnalysisHistory } from '@/sections/AnalysisHistory'
 import type { CategoryNode, LibraryFilters, PromptAsset } from '@/types/image'
 import type { useLibrary } from '@/hooks/useLibrary'
 
 type Library = ReturnType<typeof useLibrary>
 type ContentGroup = 'main' | 'detail' | 'video'
+type CategoryView = 'assets' | 'sources' | 'history'
 
 export function LibraryHome({ library, search, onSearch, onNewAnalysis }: { library: Library; search: string; onSearch: (value: string) => void; onNewAnalysis: () => void }) {
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem('prompt-library.selected-category') ?? '')
   const [group, setGroup] = useState<ContentGroup>('main')
+  const [view, setView] = useState<CategoryView>('assets')
   const [filters, setFilters] = useState<LibraryFilters>({ imageType: 'all', status: 'all' })
   const [selectedAssetId, setSelectedAssetId] = useState('')
   const [copied, setCopied] = useState('')
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
-
   const nodes = useMemo(() => buildCategoryTree(library.assets, library.categories), [library.assets, library.categories])
   const selectedNode = useMemo(() => findNode(nodes, selectedId) ?? firstCategoryWithAssets(nodes) ?? firstLeaf(nodes), [nodes, selectedId])
   const selectedAssets = useMemo(() => filterAssetsByCategory(library.assets, selectedNode), [library.assets, selectedNode])
+  const categoryProducts = library.products.filter((product) => selectedNode?.categoryKeys.includes(product.category))
+  const categoryRuns = library.analysisRuns.filter((run) => selectedNode?.categoryKeys.includes(run.category))
   const baseAssets = search.trim() ? library.assets : selectedAssets
   const groupAssets = baseAssets.filter((asset) => group === 'main' ? asset.scene === 'AI 主图' : group === 'detail' ? asset.scene === 'AI 详情图' : false)
   const filtered = useMemo(() => filterPromptAssets(groupAssets, { ...filters, search }), [groupAssets, filters, search])
   const selectedAsset = library.assets.find((asset) => asset.id === selectedAssetId)
   const selectedTypes = library.imageTypes.filter((type) => type.scene !== '整套商品图')
-
   const selectCategory = (node: CategoryNode) => { setSelectedId(node.id); localStorage.setItem('prompt-library.selected-category', node.id); setOpenGroups({}) }
+  const openAnalysis = () => { localStorage.setItem('prompt-library.analysis-category', selectedNode?.name ?? ''); onNewAnalysis() }
   const copy = async (id: string, text: string) => { await navigator.clipboard.writeText(text); setCopied(id); window.setTimeout(() => setCopied(''), 1500) }
   const reset = () => { setFilters({ imageType: 'all', status: 'all' }); onSearch('') }
-
   const groups = useMemo(() => {
     const map = new Map<string, PromptAsset[]>()
     filtered.forEach((asset) => map.set(asset.imageType, [...(map.get(asset.imageType) ?? []), asset]))
-    return [...map.entries()].sort(([a], [b]) => {
-      const aIndex = selectedTypes.findIndex((type) => type.name === a)
-      const bIndex = selectedTypes.findIndex((type) => type.name === b)
-      return (aIndex < 0 ? 999 : aIndex) - (bIndex < 0 ? 999 : bIndex)
-    })
+    return [...map.entries()].sort(([a], [b]) => (selectedTypes.findIndex((type) => type.name === a) < 0 ? 999 : selectedTypes.findIndex((type) => type.name === a)) - (selectedTypes.findIndex((type) => type.name === b) < 0 ? 999 : selectedTypes.findIndex((type) => type.name === b)))
   }, [filtered, selectedTypes])
-
   const mainTypeCount = new Set(selectedAssets.filter((asset) => asset.scene === 'AI 主图').map((asset) => asset.imageType)).size
   const detailTypeCount = new Set(selectedAssets.filter((asset) => asset.scene === 'AI 详情图').map((asset) => asset.imageType)).size
   const titlePath = search.trim() ? `全部类目 / 搜索“${search}”` : selectedNode?.path ?? '未分组'
+  const actionLabel = !categoryProducts.length ? '添加商品' : selectedAssets.length ? '追加提示词' : '生成提示词'
 
   return (
     <div>
@@ -51,13 +51,17 @@ export function LibraryHome({ library, search, onSearch, onNewAnalysis }: { libr
         <CategoryTree nodes={nodes} selectedId={selectedNode?.id ?? ''} onSelect={selectCategory} onAdd={library.addCategory} />
         <div className="min-w-0 space-y-3">
           <section className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3">
-            <div className="flex items-center justify-between gap-4"><div className="min-w-0"><div className="flex items-center gap-1 text-[9px] text-slate-400">{titlePath.split('/').map((item, index, array) => <span key={`${item}-${index}`} className="flex items-center gap-1"><span className={index === array.length - 1 ? 'font-medium text-slate-500' : ''}>{item.trim()}</span>{index < array.length - 1 && <ChevronRight className="h-3 w-3" />}</span>)}</div><div className="mt-1 flex items-baseline gap-2"><h2 className="text-base font-semibold text-slate-900">{search.trim() ? '跨类目搜索' : selectedNode?.name ?? '空类目'}</h2><span className="text-[10px] text-slate-400">{selectedAssets.length} 条资产 · 更新 {latestDate(selectedAssets)}</span></div></div><button type="button" onClick={onNewAnalysis} className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 text-[11px] font-medium text-blue-700"><RotateCcw className="h-3.5 w-3.5" />重新分析</button></div>
+            <div className="flex items-center justify-between gap-4"><div className="min-w-0"><div className="flex items-center gap-1 text-[9px] text-slate-400">{titlePath.split('/').map((item, index, array) => <span key={`${item}-${index}`} className="flex items-center gap-1"><span className={index === array.length - 1 ? 'font-medium text-slate-500' : ''}>{item.trim()}</span>{index < array.length - 1 && <ChevronRight className="h-3 w-3" />}</span>)}</div><div className="mt-1 flex items-baseline gap-2"><h2 className="text-base font-semibold text-slate-900">{search.trim() ? '跨类目搜索' : selectedNode?.name ?? '空类目'}</h2><span className="text-[10px] text-slate-400">{selectedAssets.length} 条资产 · 更新 {latestDate(selectedAssets)}</span></div></div><button type="button" onClick={openAnalysis} className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 text-[11px] font-medium text-blue-700"><RotateCcw className="h-3.5 w-3.5" />{actionLabel}</button></div>
             <div className="mt-2 flex items-center gap-4 border-t border-slate-100 pt-2 text-[10px] text-slate-500">{[
               { label: '提示词', value: selectedAssets.length, icon: BookOpen }, { label: '已验证', value: selectedAssets.filter((asset) => asset.status === 'verified').length, icon: CheckCircle2 }, { label: '主图类型', value: mainTypeCount, icon: Image }, { label: '详情类型', value: detailTypeCount, icon: Layers },
             ].map(({ label, value, icon: Icon }) => <span key={label} className="flex items-center gap-1.5"><Icon className="h-3 w-3 text-blue-500" />{label}<strong className="font-semibold text-slate-700">{value}</strong></span>)}</div>
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+          <div className="flex w-fit items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1 shadow-sm">{([
+            ['assets', '提示词资产', BookOpen], ['sources', '商品管理', Package], ['history', '分析记录', History],
+          ] as const).map(([id, label, Icon]) => <button key={id} type="button" onClick={() => setView(id)} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-medium ${view === id ? 'bg-blue-50 text-blue-700' : 'text-slate-500 hover:bg-slate-50'}`}><Icon className="h-3.5 w-3.5" />{label}{id === 'sources' && <span className="text-[9px] text-slate-400">{categoryProducts.length}</span>}{id === 'history' && <span className="text-[9px] text-slate-400">{categoryRuns.length}</span>}</button>)}</div>
+
+          {view === 'assets' && <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3"><div className="flex gap-1 rounded-xl bg-slate-100 p-1">{([
               ['main', '主图提示词', Image], ['detail', '详情图提示词', FileImage], ['video', '视频提示词', Video],
             ] as const).map(([id, label, Icon]) => <button key={id} type="button" onClick={() => setGroup(id)} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-medium transition ${group === id ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Icon className="h-3.5 w-3.5" />{label}</button>)}</div><div className="flex items-center gap-2"><select value={filters.imageType} onChange={(event) => setFilters({ ...filters, imageType: event.target.value })} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[10px] text-slate-500"><option value="all">全部图片类型</option>{[...new Set(groupAssets.map((asset) => asset.imageType))].map((type) => <option key={type}>{type}</option>)}</select><select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[10px] text-slate-500"><option value="all">全部状态</option><option value="draft">草稿</option><option value="verified">已验证</option></select><button type="button" onClick={reset} className="text-[10px] text-slate-400 hover:text-blue-600">重置</button></div></div>
@@ -74,7 +78,9 @@ export function LibraryHome({ library, search, onSearch, onNewAnalysis }: { libr
                 </div>)}</div>}
               </div>
             })}</div>}
-          </section>
+          </section>}
+          {view === 'sources' && <DataSourcePanel category={selectedNode?.name ?? ''} products={categoryProducts} runs={categoryRuns} onAnalyse={openAnalysis} onImport={(input) => library.importProducts(selectedNode?.name ?? '', [input])} onRemove={library.removeProduct} />}
+          {view === 'history' && <AnalysisHistory runs={categoryRuns} />}
         </div>
       </div>
       {selectedAsset && <PromptDrawer key={`${selectedAsset.id}:${selectedAsset.updatedAt}`} asset={selectedAsset} onClose={() => setSelectedAssetId('')} onUpdate={library.updateAsset} onDelete={library.deleteAsset} />}

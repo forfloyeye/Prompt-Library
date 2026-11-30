@@ -6,7 +6,7 @@ import express from 'express'
 import multer from 'multer'
 import { collectDouyin } from './collect.mjs'
 import { collectTaobao } from './taobao.mjs'
-import { addImageType, createAsset, createCategory, deleteAsset, readLibrary, updateAsset } from './library.mjs'
+import { addImageType, createAnalysisRun, createAsset, createCategory, deleteAsset, importProducts, readLibrary, removeProduct, updateAsset } from './library.mjs'
 import { demoPromptAssets } from './demo-library.mjs'
 import { publicConfig, readConfig, saveConfig } from './config.mjs'
 
@@ -129,11 +129,21 @@ export function createApp({ dataDir, serveStatic = false }) {
   app.post('/api/categories', (request, response, next) => {
     try { response.status(201).json(createCategory(dataDir, request.body ?? {}, demoPromptAssets)) } catch (error) { next(error) }
   })
+  app.post('/api/products', (request, response, next) => {
+    try { response.status(201).json(importProducts(dataDir, String(request.body?.category ?? ''), Array.isArray(request.body?.products) ? request.body.products : [])) } catch (error) { next(error) }
+  })
+  app.delete('/api/products/:id', (request, response, next) => {
+    try { removeProduct(dataDir, request.params.id, demoPromptAssets); response.status(204).end() } catch (error) { next(error) }
+  })
+  app.post('/api/analysis-runs', (request, response, next) => {
+    try { response.status(201).json(createAnalysisRun(dataDir, request.body ?? {}, demoPromptAssets)) } catch (error) { next(error) }
+  })
   app.post('/api/taobao/collect', async (request, response, next) => {
     try {
       const category = String(request.body?.category ?? '').trim()
       if (!category) return response.status(400).json({ error: '请输入商品类目' })
-      const products = await collectTaobao(readConfig(dataDir), { category, limit: 10 })
+      const limit = Math.max(1, Math.min(50, Number(request.body?.limit) || 10))
+      const products = await collectTaobao(readConfig(dataDir), { category, limit })
       response.json({ products })
     } catch (error) { next(error) }
   })
@@ -146,15 +156,16 @@ export function createApp({ dataDir, serveStatic = false }) {
   app.post('/api/image-analysis', async (request, response, next) => {
     try {
       const products = request.body?.products
-      if (!Array.isArray(products) || products.length !== 10) return response.status(400).json({ error: '请先准备恰好 10 个参考商品，再进行类目聚合分析' })
+      if (!Array.isArray(products) || products.length < 1 || products.length > 50) return response.status(400).json({ error: '每次分析需要选择 1—50 个商品' })
       const inputs = products.map((product) => ({
         id: String(product.id), title: String(product.title ?? ''), url: String(product.url ?? ''), sales: product.sales,
         productText: String(product.productText ?? ''),
         images: Array.isArray(product.images) ? product.images.slice(0, 9).map((image) => {
-          if (image.fileUrl) {
-            const filePath = path.join(imagesDir, path.basename(String(image.fileUrl)))
+          const localUrl = image.fileUrl ?? (String(image.url ?? '').startsWith('/media/images/') ? String(image.url) : '')
+          if (localUrl) {
+            const filePath = path.join(imagesDir, path.basename(String(localUrl)))
             if (!fs.existsSync(filePath)) throw Object.assign(new Error('本地商品图片不存在'), { statusCode: 404 })
-            return { filePath, publicUrl: String(image.publicUrl ?? image.fileUrl) }
+            return { filePath, publicUrl: String(image.publicUrl ?? localUrl) }
           }
           return { url: String(image.url ?? ''), publicUrl: String(image.publicUrl ?? image.url ?? '') }
         }) : [],
