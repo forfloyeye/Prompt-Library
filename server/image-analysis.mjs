@@ -74,7 +74,8 @@ async function analyzeProduct(product, category, config, fetcher) {
     type: 'text',
     text: `你是电商视觉分析师。分析「${category}」商品的标题、文案和所附图片。商品标题：${product.title}\n商品文案：${product.productText || '未提供'}\n\n输出核心卖点、目标人群、视觉表现、构图、光线、可复用手法、不应复制的内容，以及一条基于该商品图片写法的通用生图提示词草稿。高销量不代表图片质量，不作转化因果推断。没有图片证据时明确提示，不编造。只返回 JSON：{"analysis":{"productSummary":"","audience":"","visualSummary":"","composition":"","lighting":"","reusableMethods":"","avoidCopying":"","extractedPrompt":"","evidenceWarning":""}}`,
   }]
-  for (const image of product.images.slice(0, 9)) {
+  const imageLimit = isOllamaConfig(config) ? 1 : 9
+  for (const image of product.images.slice(0, imageLimit)) {
     const dataUrl = await imageDataUrl(image, fetcher)
     if (dataUrl) content.push({ type: 'image_url', image_url: { url: dataUrl } })
   }
@@ -96,9 +97,16 @@ async function analyzeProduct(product, category, config, fetcher) {
 
 async function aggregateScene(scene, analyses, category, config, fetcher) {
   const imageTypes = aggregationTypes[scene]
-  const prompt = `你是电商视觉策略与提示词专家。现在需要对同一类目的 ${analyses.length} 个商品做二次归纳，而不是复制任何单个商品。\n类目：${category}\n目标场景：${scene}\n逐商品分析与提示词草稿：${JSON.stringify(analyses)}\n需要覆盖的图片类型：${JSON.stringify(imageTypes)}\n\n要求：\n1. 先提炼所有结果的共性、差异和适合该类目的视觉规律。\n2. 每种图片类型严格生成 3 条差异化提示词，顺序与图片类型列表一致，每条分别偏向场景化、卖点聚焦、细节信任。\n3. 提示词是类目级通用资产，不包含某个参考商品的标题、品牌、店铺或独有结构。\n4. 每条包含名称、创意说明、基础提示词、负面约束和商品一致性要求；提示词包含场景、构图、商品占比、光线、材质、镜头和文案留白。\n5. 不处理生图工具适配，不承诺销量，不编造商品属性。\n6. 只返回 JSON：{"candidates":[{"name":"","summary":"","basePrompt":"","negativePrompt":"","productConstraints":""}]}`
-  const text = await requestChat(config, [{ role: 'user', content: prompt }], fetcher)
-  return parseImageCandidates(text, imageTypes).candidates
+  const batches = []
+  const batchSize = isOllamaConfig(config) ? 3 : imageTypes.length
+  for (let index = 0; index < imageTypes.length; index += batchSize) batches.push(imageTypes.slice(index, index + batchSize))
+  const candidates = []
+  for (const batch of batches) {
+    const prompt = `你是电商视觉策略与提示词专家。现在需要对同一类目的 ${analyses.length} 个商品做二次归纳，而不是复制任何单个商品。\n类目：${category}\n目标场景：${scene}\n逐商品分析与提示词草稿：${JSON.stringify(analyses)}\n需要覆盖的图片类型：${JSON.stringify(batch)}\n\n要求：\n1. 先提炼所有结果的共性、差异和适合该类目的视觉规律。\n2. 每种图片类型严格生成 3 条差异化提示词，顺序与图片类型列表一致，每条分别偏向场景化、卖点聚焦、细节信任。\n3. 提示词是类目级通用资产，不包含某个参考商品的标题、品牌、店铺或独有结构。\n4. 每条包含名称、创意说明、基础提示词、负面约束和商品一致性要求；提示词包含场景、构图、商品占比、光线、材质、镜头和文案留白。\n5. 不处理生图工具适配，不承诺销量，不编造商品属性。\n6. 只返回 JSON：{"candidates":[{"name":"","summary":"","basePrompt":"","negativePrompt":"","productConstraints":""}]}`
+    const text = await requestChat(config, [{ role: 'user', content: prompt }], fetcher)
+    candidates.push(...parseImageCandidates(text, batch).candidates)
+  }
+  return candidates
 }
 
 export async function analyzeImageWorkspace({ products, category, config, fetcher = fetch }) {

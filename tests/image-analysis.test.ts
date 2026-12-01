@@ -29,4 +29,20 @@ describe('ten-product category aggregation', () => {
     expect(result.candidates[0].source.title).toBe('保温杯 · 10 个商品聚合分析')
     expect(result.candidates.every((item: { modelVariants: unknown[] }) => item.modelVariants.length === 0)).toBe(true)
   })
+
+  it('uses one main image and batches at most three image types for local CPU analysis', async () => {
+    const fetcher = vi.fn()
+    const nativeResponse = (value: unknown) => ({ ok: true, json: async () => ({ message: { content: JSON.stringify(value) } }) })
+    const candidatesFor = (types: string[]) => types.flatMap((_, type) => [0, 1, 2].map((index) => candidate(type * 3 + index)))
+    fetcher.mockResolvedValueOnce(nativeResponse({ analysis }))
+    for (const types of [mainTypes.slice(0, 3), mainTypes.slice(3, 6), mainTypes.slice(6), detailTypes.slice(0, 3), detailTypes.slice(3)]) {
+      fetcher.mockResolvedValueOnce(nativeResponse({ candidates: candidatesFor(types) }))
+    }
+    const product = { id: 'local', title: '保温杯', url: '', productText: '轻量保温', images: Array.from({ length: 9 }, () => ({ dataUrl: pixel, publicUrl: '/image.png' })) }
+    const result = await analyzeImageWorkspace({ products: [product], category: '保温杯', config: { baseUrl: 'http://127.0.0.1:11434', visionModel: 'qwen3-vl:2b' }, fetcher })
+    const body = JSON.parse(fetcher.mock.calls[0][1].body)
+    expect(body.messages[0].images).toHaveLength(1)
+    expect(fetcher).toHaveBeenCalledTimes(6)
+    expect(result.candidates).toHaveLength(39)
+  })
 })

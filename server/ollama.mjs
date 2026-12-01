@@ -27,13 +27,13 @@ export async function ollamaChat(config, messages, fetcher = fetch) {
       model: config.visionModel,
       messages: nativeMessages,
       think: false,
-      options: { num_predict: 12000 },
+      options: { num_ctx: 49152, num_predict: 12000 },
       stream: false,
     }),
-    signal: AbortSignal.timeout(300000),
+    signal: AbortSignal.timeout(1800000),
   })
-  if (!response.ok) throw new Error(`本地视觉模型返回 ${response.status}`)
-  const payload = await response.json()
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(`本地视觉模型返回 ${response.status}${payload.error ? `：${payload.error}` : ''}`)
   const content = payload.message?.content ?? ''
   if (!content) throw new Error('本地视觉模型没有返回有效内容')
   return content
